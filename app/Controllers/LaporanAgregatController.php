@@ -472,8 +472,6 @@ class LaporanAgregatController extends BaseController
                 ->orderBy('laporan_agregat.bulan', 'DESC')
                 ->findAll();
 
-            $allRt = []; // ponytail: tidak lagi digunakan, laporan per desa bukan per RT
-
             $grouped = [];
             foreach ($allLaporan as $l) {
                 $grouped[$l['tahun']][$l['bulan']][] = $l;
@@ -484,14 +482,17 @@ class LaporanAgregatController extends BaseController
             }
             unset($bulanData);
 
+            // Nama desa diambil segar dari DB — session tidak menyimpan
+            // `nama_desa`, sehingga header "Laporan Desa:" dulu selalu kosong.
+            $namaDesa = $this->desaModel->find($user['id_desa'])['nama_desa'] ?? '';
+
             $data = [
                 'title'       => 'Riwayat Laporan Agregat',
                 'bulanList'   => $this->bulanList,
                 'grouped'     => $grouped,
-                'allRt'       => $allRt,
-                'totalRt'     => 0,
                 'filterBulan' => $filterBulan,
                 'filterTahun' => $filterTahun,
+                'nama_desa'   => $namaDesa,
             ];
             return view('laporan/index_desa', $data);
         }

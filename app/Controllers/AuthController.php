@@ -7,6 +7,7 @@ use CodeIgniter\HTTP\ResponseInterface;
 use App\Models\UserModel;
 use App\Models\NotifikasiModel;
 use App\Models\KecamatanModel;
+use App\Models\LaporanAgregatModel;
 use App\Libraries\LoginThrottle;
 use App\Libraries\SafeImageUpload;
 class AuthController extends BaseController
@@ -28,14 +29,36 @@ class AuthController extends BaseController
 
     public function profile()
     {
+        $user  = $this->userModel->find($this->session->get('id_user'));
+        $scope = role_scope();
+
         $data = [
             'title' => 'Profile User',
-            'user' => $this->userModel->find($this->session->get('id_user'))
+            'user'  => $user,
+            'scope' => $scope,
         ];
 
-        if (role_scope() === 'kecamatan') {
+        if ($scope === 'kecamatan') {
             $data['kec'] = (new KecamatanModel())->find($this->session->get('id_kecamatan'));
         }
+
+        // Ringkasan data sesuai cakupan user untuk panel "Ikhtisar".
+        // Reuse agregasi "1 baris terbaru per desa" (jangan hitung SUM manual).
+        $scopeKec  = $scope === 'kecamatan' ? (int) $this->session->get('id_kecamatan') : null;
+        $scopeDesa = $scope === 'desa'      ? (int) $this->session->get('id_desa')      : null;
+
+        $laporanModel     = new LaporanAgregatModel();
+        $stats            = $laporanModel->getAggregatedStats($scopeKec, $scopeDesa);
+        $data['chart']    = LaporanAgregatModel::statsToChartData($stats);
+        $data['coverage'] = $laporanModel->getCoverage($scopeKec, $scopeDesa);
+
+        $period = $laporanModel->getLatestPeriod();
+        $bulanNames = [1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
+            5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus',
+            9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember'];
+        $data['periodeLabel'] = $period
+            ? ($bulanNames[$period['bulan']] ?? $period['bulan']) . ' ' . $period['tahun']
+            : null;
 
         return view('auth/profile', $data);
     }

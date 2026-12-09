@@ -14,8 +14,29 @@ class DataTabelController extends BaseController
 
         $m      = new LaporanAgregatModel();
         $scope  = role_scope();
-        $bulan  = $this->request->getGet('bulan');
-        $tahun  = $this->request->getGet('tahun');
+        // Cast int agar konsisten dengan aturan hardening (nilai masuk filter query).
+        $bulan  = (int) $this->request->getGet('bulan');
+        $tahun  = (int) $this->request->getGet('tahun');
+        $idDesa = (int) $this->request->getGet('id_desa');
+
+        // id_desa opsional: dipakai tombol "Tabel" dari kartu desa (kecamatan).
+        // Divalidasi ke desa dalam scope role; jika tidak valid → diabaikan.
+        $desaFilter = null;
+        $namaDesaFilter = null;
+        if ($idDesa > 0 && $scope !== 'desa') {
+            $d = (new \App\Models\DesaModel())->find($idDesa);
+            // Aturan scoping dipisah ke library murni agar mudah diuji (lihat DataTabelScopeTest).
+            $desaFilter = \App\Libraries\DataTabelScope::resolveDesaFilter(
+                $scope,
+                session('id_kecamatan'),
+                session('id_desa'),
+                $idDesa,
+                $d ?: null
+            );
+            if ($desaFilter !== null) {
+                $namaDesaFilter = $d['nama_desa'] ?? null;
+            }
+        }
 
         $namaBulan = [
             1 => 'Januari', 2 => 'Februari', 3 => 'Maret',
@@ -37,9 +58,18 @@ class DataTabelController extends BaseController
 
         if ($bulan) $base->where('laporan_agregat.bulan', $bulan);
         if ($tahun) $base->where('laporan_agregat.tahun', $tahun);
+        if ($desaFilter) $base->where('laporan_agregat.id_desa', $desaFilter);
 
-        // ambil daftar tahun yang tersedia untuk dropdown
-        $tahunList = (new LaporanAgregatModel())->select('tahun')->distinct()->orderBy('tahun', 'DESC')->findAll();
+        // daftar tahun untuk dropdown, di-scope sesuai role (desa: tahun yang ada
+        // di laporannya saja; kecamatan: se-kecamatannya; dinas: semua).
+        $tahunBase = (new LaporanAgregatModel())->select('laporan_agregat.tahun')->distinct()
+            ->join('m_desa', 'm_desa.id_desa = laporan_agregat.id_desa');
+        if ($scope === 'desa') {
+            $tahunBase->where('laporan_agregat.id_desa', session('id_desa'));
+        } elseif ($scope === 'kecamatan') {
+            $tahunBase->where('m_desa.id_kecamatan', session('id_kecamatan'));
+        }
+        $tahunList = $tahunBase->orderBy('laporan_agregat.tahun', 'DESC')->findAll();
 
         return view('data_tabel/index', [
             'title'      => 'Data Tabel Laporan Agregat',
@@ -48,6 +78,8 @@ class DataTabelController extends BaseController
             'tahunList'  => array_column($tahunList, 'tahun'),
             'filterBulan' => $bulan,
             'filterTahun' => $tahun,
+            'desaFilter'  => $desaFilter,
+            'namaDesaFilter' => $namaDesaFilter,
         ]);
     }
 }

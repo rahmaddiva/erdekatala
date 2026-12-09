@@ -1,24 +1,29 @@
 <?= $this->extend('templates/main') ?>
 <?= $this->section('content') ?>
+<?= $this->include('_crud') ?>
 
 <?php $isEdit = $role !== null;
 $errors = session('errors') ?? []; ?>
 
-<div class="content-wrapper">
-    <div class="content-header">
-        <div class="container-fluid">
-            <div class="row mb-2">
-                <div class="col-sm-6">
-                    <h1 class="m-0 font-weight-bold"><?= esc($title) ?></h1>
-                </div>
-            </div>
-        </div>
-    </div>
-
+<div class="content-wrapper crud-page">
     <section class="content">
         <div class="container-fluid">
+
+            <div class="crud-head d-flex justify-content-between align-items-start flex-wrap">
+                <div>
+                    <h1><span class="h-ico" style="background:#7c3aed;"><i class="fas fa-user-shield"></i></span><?= esc($title) ?></h1>
+                    <div class="crud-sub"><span class="chip"><i class="fas fa-user-shield"></i> <?= $isEdit ? 'Ubah role & permission' : 'Buat role baru' ?></span></div>
+                </div>
+                <ol class="breadcrumb">
+                    <li class="breadcrumb-item"><a href="<?= base_url('dashboard') ?>">Dashboard</a></li>
+                    <li class="breadcrumb-item"><a href="<?= base_url('roles') ?>">Role</a></li>
+                    <li class="breadcrumb-item active"><?= $isEdit ? 'Edit' : 'Tambah' ?></li>
+                </ol>
+            </div>
+
             <?php if (!empty($errors)): ?>
                 <div class="alert alert-danger">
+                    <i class="fas fa-exclamation-circle mr-1"></i>
                     <?php foreach ($errors as $err): ?>
                         <div><?= esc($err) ?></div>
                     <?php endforeach; ?>
@@ -29,8 +34,9 @@ $errors = session('errors') ?? []; ?>
                 action="<?= $isEdit ? base_url('roles/update/' . rawurlencode($role['nama_role'])) : base_url('roles/store') ?>">
                 <?= csrf_field() ?>
 
-                <div class="card card-outline card-primary shadow-sm">
-                    <div class="card-body">
+                <div class="crud-panel">
+                    <div class="crud-panel-head"><span class="ico" style="background:#7c3aed;"><i class="fas fa-tags"></i></span>Data Role</div>
+                    <div class="crud-panel-body">
                         <div class="row">
                             <div class="col-md-4">
                                 <div class="form-group">
@@ -68,17 +74,15 @@ $errors = session('errors') ?? []; ?>
                     </div>
                 </div>
 
-                <div class="card card-outline card-success shadow-sm">
-                    <div class="card-header">
-                        <h3 class="card-title"><i class="fas fa-check-square mr-2"></i>Permission per Fitur</h3>
-                    </div>
-                    <div class="card-body">
+                <div class="crud-panel">
+                    <div class="crud-panel-head"><span class="ico" style="background:#16a34a;"><i class="fas fa-check-square"></i></span>Permission per Fitur</div>
+                    <div class="crud-panel-body">
                         <?php foreach ($groups as $group => $items): ?>
-                            <h6 class="text-uppercase text-muted font-weight-bold mt-3"><?= esc($group) ?></h6>
-                            <div class="row">
-                                <?php foreach ($items as $key => $label): ?>
-                                    <div class="col-md-4">
-                                        <div class="form-check mb-2">
+                            <div class="crud-perm-group">
+                                <h6><?= esc($group) ?></h6>
+                                <div class="crud-perm">
+                                    <?php foreach ($items as $key => $label): ?>
+                                        <div class="form-check">
                                             <input type="checkbox" class="form-check-input"
                                                 id="perm_<?= esc($key) ?>" name="permissions[]"
                                                 value="<?= esc($key) ?>"
@@ -88,19 +92,20 @@ $errors = session('errors') ?? []; ?>
                                                 <small class="text-muted d-block"><code><?= esc($key) ?></code></small>
                                             </label>
                                         </div>
-                                    </div>
-                                <?php endforeach; ?>
+                                    <?php endforeach; ?>
+                                </div>
                             </div>
                         <?php endforeach; ?>
                     </div>
-                    <div class="card-footer">
-                        <a href="<?= base_url('roles') ?>" class="btn btn-secondary">Batal</a>
-                        <button type="submit" class="btn btn-success">
-                            <i class="fas fa-save mr-1"></i> Simpan
-                        </button>
-                    </div>
+                </div>
+
+                <div class="crud-formfoot">
+                    <span class="hint"><i class="fas fa-info-circle mr-1"></i>Centang permission yang diizinkan untuk role ini.</span>
+                    <a href="<?= base_url('roles') ?>" class="btn btn-secondary"><i class="fas fa-times mr-1"></i> Batal</a>
+                    <button type="submit" class="btn btn-success"><i class="fas fa-save mr-1"></i> Simpan</button>
                 </div>
             </form>
+
         </div>
     </section>
 </div>

@@ -1,66 +1,9 @@
 ﻿<?= $this->extend('templates/main') ?>
 <?= $this->section('content') ?>
-
-<div class="content-wrapper">
-    <div class="content-header">
-        <div class="container-fluid">
-            <div class="row mb-2">
-                <div class="col-sm-6">
-                    <h1><i class="fas fa-table mr-2"></i>Data Tabel Laporan Agregat</h1>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <section class="content">
-        <div class="container-fluid">
-
-            <!-- Filter Bulan & Tahun -->
-            <div class="card card-outline card-secondary shadow mb-3">
-                <div class="card-body py-2">
-                    <form method="GET" action="" class="form-inline flex-wrap" style="gap: 0.5rem;">
-                        <div class="form-group mr-2">
-                            <label class="mr-1"><i class="fas fa-calendar-alt mr-1"></i>Bulan</label>
-                            <select name="bulan" class="form-control form-control-sm">
-                                <option value="">-- Semua --</option>
-                                <?php foreach ($namaBulan as $num => $nama): ?>
-                                    <option value="<?= $num ?>" <?= (string)$filterBulan === (string)$num ? 'selected' : '' ?>>
-                                        <?= $nama ?>
-                                    </option>
-                                <?php endforeach; ?>
-                            </select>
-                        </div>
-                        <div class="form-group mr-2">
-                            <label class="mr-1"><i class="fas fa-calendar mr-1"></i>Tahun</label>
-                            <select name="tahun" class="form-control form-control-sm">
-                                <option value="">-- Semua --</option>
-                                <?php foreach ($tahunList as $t): ?>
-                                    <option value="<?= esc($t) ?>" <?= (string)$filterTahun === (string)$t ? 'selected' : '' ?>>
-                                        <?= esc($t) ?>
-                                    </option>
-                                <?php endforeach; ?>
-                            </select>
-                        </div>
-                        <button type="submit" class="btn btn-primary btn-sm mr-1">
-                            <i class="fas fa-filter mr-1"></i>Terapkan
-                        </button>
-                        <a href="?" class="btn btn-secondary btn-sm">
-                            <i class="fas fa-times mr-1"></i>Reset
-                        </a>
-                        <?php if ($filterBulan || $filterTahun): ?>
-                            <span class="badge badge-info ml-2 align-self-center">
-                                Filter aktif:
-                                <?= $filterBulan ? $namaBulan[$filterBulan] : '' ?>
-                                <?= $filterBulan && $filterTahun ? ' / ' : '' ?>
-                                <?= $filterTahun ? esc($filterTahun) : '' ?>
-                            </span>
-                        <?php endif; ?>
-                    </form>
-                </div>
-            </div>
+<?= $this->include('_crud') ?>
 
 <?php
-// ponytail: define groups inline, no config class
+// Definisi kelompok kolom (sumber tunggal). Dipindah ke atas agar bisa dihitung untuk KPI.
 $groups = [
     'identitas'  => ['label' => 'Identitas Wilayah & Periode',   'icon' => 'fa-map-marker-alt', 'cols' => [
         'nama_kecamatan' => 'Kecamatan', 'nama_desa' => 'Desa',
@@ -117,53 +60,137 @@ $groups = [
         'kb_aktif' => 'KB Aktif', 'jml_pus' => 'Jml PUS', 'jml_penggunaan_alat_kontrasepsi' => 'Alat Kontrasepsi',
     ]],
 ];
+
+$totalBaris = count($laporan);
+$tahunCount = count($tahunList);
+$grupCount  = count($groups);
+$totalKolom = 0;
+foreach ($groups as $g) { $totalKolom += count($g['cols']); }
+$accents = ['#2563eb', '#16a34a', '#f59e0b', '#0d9488', '#7c3aed', '#dc2626', '#0891b2', '#4f46e5', '#db2777', '#65a30d'];
+$labelFilter = $filterBulan ? ($namaBulan[$filterBulan] ?? $filterBulan) : '';
 ?>
 
-            <div id="accordion-laporan">
-            <?php foreach ($groups as $gid => $g): ?>
-                <div class="card card-outline card-primary shadow mb-2">
-                    <div class="card-header p-0">
-                        <h2 class="mb-0">
-                            <button class="btn btn-link btn-block text-left px-3 py-2 collapsed"
-                                    type="button" data-toggle="collapse"
-                                    data-target="#grp-<?= $gid ?>" aria-expanded="false">
-                                <i class="fas <?= $g['icon'] ?> mr-2 text-primary"></i>
-                                <?= $g['label'] ?>
-                                <span class="badge badge-secondary ml-2"><?= count($g['cols']) ?> kolom</span>
-                            </button>
-                        </h2>
+<div class="content-wrapper crud-page">
+    <section class="content">
+        <div class="container-fluid">
+
+            <!-- Head -->
+            <div class="crud-head d-flex justify-content-between align-items-start flex-wrap">
+                <div>
+                    <h1><span class="h-ico" style="background:#0d9488;"><i class="fas fa-table"></i></span><?= esc($title) ?></h1>
+                    <div class="crud-sub">
+                        <span class="chip"><i class="fas fa-layer-group"></i> <?= $grupCount ?> kelompok data</span>
+                        <span class="chip"><i class="fas fa-list-ol"></i> <?= number_format($totalBaris) ?> baris</span>
+                        <?php if (!empty($namaDesaFilter)): ?>
+                            <span class="chip chip-desa"><i class="fas fa-map-marker-alt"></i> Desa: <?= esc($namaDesaFilter) ?></span>
+                        <?php endif; ?>
+                        <?php if ($labelFilter || $filterTahun): ?>
+                            <span class="chip chip-filter"><i class="fas fa-filter"></i> <?= esc(trim($labelFilter . ' ' . ($filterTahun ?: ''))) ?></span>
+                        <?php endif; ?>
                     </div>
-                    <div id="grp-<?= $gid ?>" class="collapse" data-parent="#accordion-laporan">
-                        <div class="card-body p-2">
-                            <div class="table-responsive">
-                                <table id="dt-<?= $gid ?>" class="table table-bordered table-striped table-sm" style="white-space:nowrap;">
-                                    <thead class="thead-dark">
-                                        <tr>
-                                            <?php if ($gid !== 'identitas'): ?>
-                                                <th>Kecamatan</th><th>Desa</th><th>Bulan</th><th>Tahun</th>
-                                            <?php endif; ?>
-                                            <?php foreach ($g['cols'] as $lbl): ?>
-                                                <th><?= $lbl ?></th>
-                                            <?php endforeach; ?>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        <?php foreach ($laporan as $row): ?>
-                                        <tr>
-                                            <?php if ($gid !== 'identitas'): ?>
-                                                <td><?= esc($row['nama_kecamatan']) ?></td>
-                                                <td><?= esc($row['nama_desa']) ?></td>
-                                                <td><?= esc($namaBulan[$row['bulan']] ?? $row['bulan']) ?></td>
-                                                <td><?= esc($row['tahun']) ?></td>
-                                            <?php endif; ?>
-                                            <?php foreach (array_keys($g['cols']) as $col): ?>
-                                                <td><?= esc($col === 'bulan' ? ($namaBulan[$row[$col]] ?? $row[$col]) : ($row[$col] ?? '')) ?></td>
-                                            <?php endforeach; ?>
-                                        </tr>
+                </div>
+                <ol class="breadcrumb">
+                    <li class="breadcrumb-item"><a href="<?= base_url('dashboard') ?>">Dashboard</a></li>
+                    <li class="breadcrumb-item active">Data Tabel</li>
+                </ol>
+            </div>
+
+            <!-- KPI strip -->
+            <div class="crud-kpis">
+                <div class="crud-kpi" style="--kpi-accent:#2563eb;">
+                    <span class="k-ico"><i class="fas fa-list-ol"></i></span>
+                    <div class="k-body"><div class="k-label">Total Baris</div><div class="k-value"><?= number_format($totalBaris) ?></div><div class="k-sub">maks. 1000 baris</div></div>
+                </div>
+                <div class="crud-kpi" style="--kpi-accent:#7c3aed;">
+                    <span class="k-ico"><i class="fas fa-calendar"></i></span>
+                    <div class="k-body"><div class="k-label">Tahun Tercatat</div><div class="k-value"><?= $tahunCount ?></div><div class="k-sub">rentang data</div></div>
+                </div>
+                <div class="crud-kpi" style="--kpi-accent:#0d9488;">
+                    <span class="k-ico"><i class="fas fa-layer-group"></i></span>
+                    <div class="k-body"><div class="k-label">Kelompok Data</div><div class="k-value"><?= $grupCount ?></div><div class="k-sub">kategori kolom</div></div>
+                </div>
+                <div class="crud-kpi" style="--kpi-accent:#16a34a;">
+                    <span class="k-ico"><i class="fas fa-columns"></i></span>
+                    <div class="k-body"><div class="k-label">Total Kolom</div><div class="k-value"><?= $totalKolom ?></div><div class="k-sub">variabel statistik</div></div>
+                </div>
+            </div>
+
+            <!-- Toolbar filter -->
+            <form method="GET" action="" class="crud-toolbar">
+                <?php if (!empty($desaFilter)): ?>
+                    <input type="hidden" name="id_desa" value="<?= (int) $desaFilter ?>">
+                <?php endif; ?>
+                <div class="tb-field">
+                    <label><i class="fas fa-calendar-alt"></i> Bulan</label>
+                    <select name="bulan" class="form-control">
+                        <option value="">-- Semua --</option>
+                        <?php foreach ($namaBulan as $num => $nama): ?>
+                            <option value="<?= $num ?>" <?= (string)$filterBulan === (string)$num ? 'selected' : '' ?>><?= $nama ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="tb-field">
+                    <label><i class="fas fa-calendar"></i> Tahun</label>
+                    <select name="tahun" class="form-control">
+                        <option value="">-- Semua --</option>
+                        <?php foreach ($tahunList as $t): ?>
+                            <option value="<?= esc($t) ?>" <?= (string)$filterTahun === (string)$t ? 'selected' : '' ?>><?= esc($t) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="tb-field" style="min-width:auto;">
+                    <label>&nbsp;</label>
+                    <button type="submit" class="btn btn-primary"><i class="fas fa-filter"></i> Terapkan</button>
+                </div>
+                <div class="tb-field" style="min-width:auto;">
+                    <label>&nbsp;</label>
+                    <a href="?" class="btn btn-secondary"><i class="fas fa-times"></i> Reset</a>
+                </div>
+                <?php if ($totalBaris === 0): ?>
+                    <div class="tb-field" style="min-width:auto; margin-left:auto;"><span class="crud-pill mute"><i class="fas fa-inbox"></i> tidak ada data pada filter ini</span></div>
+                <?php endif; ?>
+            </form>
+
+            <!-- Grouped collapsible tables -->
+            <div id="accordion-laporan">
+            <?php $gi = 0; foreach ($groups as $gid => $g): $accent = $accents[$gi % count($accents)]; $gi++; ?>
+                <div class="crud-group">
+                    <button class="crud-group-head" type="button" data-toggle="collapse"
+                            data-target="#grp-<?= $gid ?>" aria-expanded="false" aria-controls="grp-<?= $gid ?>">
+                        <span class="ico" style="background:<?= $accent ?>;"><i class="fas <?= $g['icon'] ?>"></i></span>
+                        <?= $g['label'] ?>
+                        <span class="g-count"><?= count($g['cols']) ?> kolom</span>
+                        <i class="fas fa-chevron-down g-chev"></i>
+                    </button>
+                    <div id="grp-<?= $gid ?>" class="collapse crud-group-body" data-parent="#accordion-laporan">
+                        <div class="table-responsive">
+                            <table id="dt-<?= $gid ?>" class="table table-bordered table-striped table-sm mb-0" style="white-space:nowrap;">
+                                <thead>
+                                    <tr>
+                                        <?php if ($gid !== 'identitas'): ?>
+                                            <th>Kecamatan</th><th>Desa</th><th>Bulan</th><th>Tahun</th>
+                                        <?php endif; ?>
+                                        <?php foreach ($g['cols'] as $lbl): ?>
+                                            <th><?= $lbl ?></th>
                                         <?php endforeach; ?>
-                                    </tbody>
-                                </table>
-                            </div>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <?php foreach ($laporan as $row): ?>
+                                    <tr>
+                                        <?php if ($gid !== 'identitas'): ?>
+                                            <td><?= esc($row['nama_kecamatan']) ?></td>
+                                            <td><?= esc($row['nama_desa']) ?></td>
+                                            <td><?= esc($namaBulan[$row['bulan']] ?? $row['bulan']) ?></td>
+                                            <td><?= esc($row['tahun']) ?></td>
+                                        <?php endif; ?>
+                                        <?php foreach (array_keys($g['cols']) as $col): ?>
+                                            <td><?= esc($col === 'bulan' ? ($namaBulan[$row[$col]] ?? $row[$col]) : ($row[$col] ?? '')) ?></td>
+                                        <?php endforeach; ?>
+                                    </tr>
+                                    <?php endforeach; ?>
+                                </tbody>
+                            </table>
                         </div>
                     </div>
                 </div>

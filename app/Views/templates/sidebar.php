@@ -177,7 +177,7 @@
                 <li class="nav-item">
                     <form action="<?= base_url('logout') ?>" method="post">
                         <?= csrf_field() ?>
-                        <button type="submit" class="nav-link text-danger border-0 bg-transparent w-100 text-left">
+                        <button type="submit" class="nav-link logout-btn text-danger border-0 bg-transparent w-100 text-left">
                             <i class="nav-icon fas fa-sign-out-alt"></i>
                             <p>Logout</p>
                         </button>

@@ -176,6 +176,37 @@
             background-color: #007bff;
             color: #fff;
         }
+        /* Select2 (dark) */
+        body.dark-mode .select2-container .select2-selection {
+            background-color: #1f2a3a !important;
+            border-color: #334155 !important;
+            color: #e8eef6 !important;
+        }
+        body.dark-mode .select2-container .select2-selection__rendered {
+            color: #e8eef6 !important;
+        }
+        body.dark-mode .select2-container .select2-selection__placeholder {
+            color: #94a3b8 !important;
+        }
+        body.dark-mode .select2-container .select2-selection__arrow b {
+            border-color: #94a3b8 transparent transparent transparent !important;
+        }
+        body.dark-mode .select2-dropdown {
+            background-color: #1f2a3a !important;
+            border-color: #334155 !important;
+        }
+        body.dark-mode .select2-results__option {
+            color: #e8eef6;
+        }
+        body.dark-mode .select2-results__option--highlighted[aria-selected] {
+            background-color: #2563eb !important;
+            color: #fff !important;
+        }
+        body.dark-mode .select2-search--dropdown .select2-search__field {
+            background-color: #16202e;
+            color: #e8eef6;
+            border-color: #334155;
+        }
 
         /* Modal */
         body:not(.dark-mode) .modal-content {
@@ -227,6 +258,17 @@
         body:not(.dark-mode) .nav-sidebar .nav-header {
             color: #c2c7d0;
         }
+        /* Submenu sidebar aktif (dark) — ganti pill putih AdminLTE dengan aksen biru */
+        body.dark-mode .nav-sidebar .nav-treeview > .nav-item > .nav-link.active,
+        body.dark-mode .nav-sidebar .nav-treeview .nav-link.active {
+            background-color: rgba(37, 99, 235, .28) !important;
+            color: #e8eef6 !important;
+            border-left: 3px solid #3b82f6;
+        }
+        body.dark-mode .nav-sidebar .nav-treeview > .nav-item > .nav-link:hover:not(.active) {
+            background-color: rgba(255, 255, 255, .06) !important;
+            color: #e8eef6 !important;
+        }
 
         /* DataTables */
         body:not(.dark-mode) .dataTables_wrapper .dataTables_length,
@@ -243,6 +285,22 @@
         body:not(.dark-mode) .page-item.active .page-link {
             background-color: #007bff;
             border-color: #007bff;
+        }
+        /* Pagination (dark) */
+        body.dark-mode .page-link {
+            background-color: #1f2a3a;
+            border-color: #334155;
+            color: #cbd5e1;
+        }
+        body.dark-mode .page-item.disabled .page-link {
+            background-color: #16202e;
+            border-color: #334155;
+            color: #64748b;
+        }
+        body.dark-mode .page-item.active .page-link {
+            background-color: #2563eb;
+            border-color: #2563eb;
+            color: #fff;
         }
 
         /* Toggle button style */
@@ -287,6 +345,9 @@
             flex-direction: column;
             z-index: 2000;
             color: #fff;
+            /* Jangan pernah menghalangi klik: bila preloader telat hilang
+               (mis. resource eksternal lambat), UI tetap bisa dipakai. */
+            pointer-events: none;
         }
 
         .preloader-logo {
@@ -351,6 +412,16 @@
             background: rgba(255, 255, 255, 0.8);
             border: 1px solid #ddd;
         }
+
+        /* SweetAlert2 — tema gelap (aplikasi default dark; tema bawaan hanya terang) */
+        body.dark-mode .swal2-popup { background:#1f2a3a; color:#e8eef6; border:1px solid #334155; }
+        body.dark-mode .swal2-title { color:#e8eef6; }
+        body.dark-mode .swal2-html-container, body.dark-mode .swal2-content { color:#cbd5e1; }
+        body.dark-mode .swal2-icon.swal2-question { border-color:#93c5fd; color:#93c5fd; }
+        body.dark-mode .swal2-cancel { background:#334155 !important; color:#e8eef6 !important; }
+        body.dark-mode .swal2-close { color:#94a3b8; }
+        body.dark-mode .swal2-timer-progress-bar { background:rgba(255,255,255,.35); }
+        body.dark-mode .swal2-toast { background:#1f2a3a; color:#e8eef6; }
     </style>
 </head>
 
@@ -525,6 +596,26 @@
                     }
                 });
             });
+
+            // Konfirmasi generik untuk tombol hapus (atribut data-confirm) — pakai SweetAlert2
+            $(document).on('click', '[data-confirm]', function (e) {
+                var $btn = $(this), $form = $btn.closest('form');
+                if (!$form.length) { return; } // tombol non-form ditangani handler khusus (mis. confirmDelete laporan)
+                e.preventDefault();
+                Swal.fire({
+                    title: $btn.data('title') || 'Konfirmasi Hapus',
+                    text: $btn.data('confirm'),
+                    icon: 'warning',
+                    showCancelButton: true,
+                    confirmButtonColor: '#dc2626',
+                    confirmButtonText: $btn.data('ok') || 'Ya, hapus',
+                    cancelButtonText: 'Batal',
+                    reverseButtons: true,
+                    focusCancel: true
+                }).then(function (r) {
+                    if (r.isConfirmed) { $form[0].submit(); }
+                });
+            });
         });
 
     </script>
@@ -605,12 +696,18 @@
                     $('body').addClass('preloader-done');
                 });
             }, 250);
-            // Fallback: remove after 5s in case load event doesn't fire
+        });
+        // Fallback independen dari window.load: jangan biarkan preloader menutupi
+        // halaman bila ada resource eksternal (CDN font/script/gambar) yang lambat
+        // atau gagal sehingga event 'load' tidak pernah terpicu.
+        $(function () {
             setTimeout(function () {
-                $('#preloader').fadeOut(200, function () {
-                    $('body').addClass('preloader-done');
-                });
-            }, 5000);
+                if (!$('body').hasClass('preloader-done')) {
+                    $('#preloader').fadeOut(300, function () {
+                        $('body').addClass('preloader-done');
+                    });
+                }
+            }, 3500);
         });
     </script>
 

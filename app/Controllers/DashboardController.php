@@ -154,11 +154,33 @@ class DashboardController extends BaseController
         return view('dashboard/index', $data);
     }
 
-    // AJAX endpoint untuk chained dropdown
+    // AJAX endpoint untuk chained dropdown (dipakai UI yang butuh memilih desa:
+    // dashboard dinas, export, dan filter laporan). Butuh hak lihat laporan/data;
+    // scope kecamatan dibatasi ke kecamatannya sendiri.
     public function getDesaByKecamatan($id_kecamatan)
     {
+        if (!can('laporan.view') && !can('data_tabel.view')) {
+            return $this->response->setStatusCode(403)->setJSON(['status' => 'error', 'message' => 'Akses ditolak.']);
+        }
+
+        $id_kecamatan = (int) $id_kecamatan;
+        $scope = role_scope();
+
+        // Role kecamatan/desa tidak boleh memilih desa dari kecamatan lain:
+        // paksa ke kecamatan milik sesi (hanya dinas yang bebas pilih kecamatan).
+        if ($scope !== 'dinas') {
+            $ownKec = (int) session('id_kecamatan');
+            if ($ownKec > 0) {
+                $id_kecamatan = $ownKec;
+            }
+        }
+
         $desaModel = new \App\Models\DesaModel();
-        $desa = $desaModel->where('id_kecamatan', $id_kecamatan)->findAll();
+        $desa = $desaModel
+            ->select('id_desa, nama_desa, id_kecamatan')
+            ->where('id_kecamatan', $id_kecamatan)
+            ->findAll();
+
         return $this->response->setJSON($desa);
     }
 

@@ -1,195 +1,168 @@
 <?= $this->extend('templates/main') ?>
 <?= $this->section('content') ?>
+<?= $this->include('laporan/_style') ?>
 
-<div class="content-wrapper">
-    <div class="content-header">
-        <div class="container-fluid">
-            <div class="row mb-2">
-                <div class="col-sm-6">
-                    <h1><i class="fas fa-file-alt mr-2"></i><?= esc($title) ?></h1>
-                </div>
-                <div class="col-sm-6">
-                    <ol class="breadcrumb float-sm-right">
-                        <li class="breadcrumb-item"><a href="/dashboard">Dashboard</a></li>
-                        <li class="breadcrumb-item active">Riwayat Laporan</li>
-                    </ol>
-                </div>
-            </div>
-        </div>
-    </div>
+<?php
+    $totalDesa       = count($desaStats);
+    $desaLengkap     = count(array_filter($desaStats, fn($d) => $d['sudah_lapor'] > 0));
+    $belumLapor      = $totalDesa - $desaLengkap;
+    $persenSemua     = $totalDesa > 0 ? round($desaLengkap / $totalDesa * 100) : 0;
+    $namaBulanFilter = $bulanList[$filterBulan] ?? $filterBulan;
+    $capaianAccent   = $persenSemua == 100 ? '#16a34a' : ($persenSemua >= 50 ? '#f59e0b' : '#dc2626');
+?>
 
+<div class="content-wrapper lap-page">
     <section class="content">
         <div class="container-fluid">
 
-            <!-- Filter Periode -->
-            <div class="card card-outline card-primary shadow-sm mb-4">
-                <div class="card-body py-2">
-                    <form method="get" action="/laporan" class="form-inline">
-                        <label class="mr-2"><i class="fas fa-calendar-alt mr-1"></i> Periode:</label>
-                        <select name="bulan" class="form-control form-control-sm mr-2 select2bs4">
-                            <?php foreach ($bulanList as $num => $nama): ?>
-                                <option value="<?= $num ?>" <?= $filterBulan == $num ? 'selected' : '' ?>>
-                                    <?= $nama ?>
-                                </option>
-                            <?php endforeach; ?>
-                        </select>
-                        <select name="tahun" class="form-control form-control-sm mr-2">
-                            <?php for ($y = date('Y'); $y >= date('Y') - 5; $y--): ?>
-                                <option value="<?= $y ?>" <?= $filterTahun == $y ? 'selected' : '' ?>><?= $y ?></option>
-                            <?php endfor; ?>
-                        </select>
-                        <button type="submit" class="btn btn-primary btn-sm">
-                            <i class="fas fa-filter mr-1"></i> Terapkan
-                        </button>
-                        <div class="ml-auto">
-                            <div class="btn-group">
-                                <?php if (can('laporan.aktivitas')): ?>
-                                <a href="/laporan/aktivitas" class="btn btn-outline-secondary btn-sm mr-1">
-                                    <i class="fas fa-history mr-1"></i> Aktivitas Perubahan
-                                </a>
-                                <?php endif; ?>
-                                <?php if (can('laporan.export')): ?>
-                                <a href="/laporan/export-options" class="btn btn-info btn-sm">
-                                    <i class="fas fa-sliders-h mr-1"></i> Cetak Kustom
-                                </a>
-                                <button type="button" class="btn btn-success btn-sm dropdown-toggle" data-toggle="dropdown">
-                                    <i class="fas fa-file-export mr-1"></i> Export Semua
-                                </button>
-                                <div class="dropdown-menu dropdown-menu-right">
-                                    <a class="dropdown-item"
-                                        href="/laporan/export/excel?bulan=<?= $filterBulan ?>&tahun=<?= $filterTahun ?>">
-                                        <i class="fas fa-file-excel text-success mr-2"></i> Excel (.xlsx)
-                                    </a>
-                                    <a class="dropdown-item"
-                                        href="/laporan/export/pdf?bulan=<?= $filterBulan ?>&tahun=<?= $filterTahun ?>">
-                                        <i class="fas fa-file-pdf text-danger mr-2"></i> PDF (.pdf)
-                                    </a>
-                                </div>
-                                <?php endif; ?>
-                            </div>
-                        </div>
-                    </form>
+            <!-- Head -->
+            <div class="lap-head d-flex justify-content-between align-items-start flex-wrap">
+                <div>
+                    <h1><span class="h-ico"><i class="fas fa-map-marked-alt"></i></span><?= esc($title) ?></h1>
+                    <div class="lap-sub">
+                        <span class="chip"><i class="fas fa-calendar-alt"></i> <?= esc($namaBulanFilter) ?> <?= (int) $filterTahun ?></span>
+                        <span class="chip"><i class="fas fa-building"></i> <?= $totalDesa ?> desa</span>
+                    </div>
                 </div>
+                <ol class="breadcrumb">
+                    <li class="breadcrumb-item"><a href="<?= base_url('dashboard') ?>">Dashboard</a></li>
+                    <li class="breadcrumb-item active">Riwayat Laporan</li>
+                </ol>
             </div>
 
-            <!-- Summary strip -->
-            <?php
-                $totalDesa      = count($desaStats);
-                $desaLengkap    = count(array_filter($desaStats, fn($d) => $d['sudah_lapor'] > 0));
-                $totalSudahSemua = array_sum(array_column($desaStats, 'sudah_lapor'));
-                $persenSemua    = $totalDesa > 0 ? round($desaLengkap / $totalDesa * 100) : 0;
-            ?>
-            <div class="row mb-4">
-                <div class="col-md-3 col-6">
-                    <div class="info-box shadow-sm">
-                        <span class="info-box-icon bg-gradient-primary">
-                            <i class="fas fa-map-marker-alt"></i>
-                        </span>
-                        <div class="info-box-content">
-                            <span class="info-box-text">Total Desa</span>
-                            <span class="info-box-number"><?= $totalDesa ?></span>
+            <!-- Toolbar: periode + actions -->
+            <form method="get" action="/laporan" class="lap-toolbar">
+                <div class="tb-field">
+                    <label><i class="fas fa-calendar-alt"></i> Bulan</label>
+                    <select name="bulan" class="form-control select2bs4">
+                        <?php foreach ($bulanList as $num => $nama): ?>
+                            <option value="<?= $num ?>" <?= $filterBulan == $num ? 'selected' : '' ?>><?= $nama ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="tb-field">
+                    <label><i class="fas fa-calendar"></i> Tahun</label>
+                    <select name="tahun" class="form-control">
+                        <?php for ($y = date('Y'); $y >= date('Y') - 5; $y--): ?>
+                            <option value="<?= $y ?>" <?= $filterTahun == $y ? 'selected' : '' ?>><?= $y ?></option>
+                        <?php endfor; ?>
+                    </select>
+                </div>
+                <div class="tb-field" style="min-width:auto;">
+                    <label>&nbsp;</label>
+                    <button type="submit" class="btn btn-primary"><i class="fas fa-filter"></i> Terapkan</button>
+                </div>
+
+                <div class="tb-actions">
+                    <?php if (can('laporan.aktivitas')): ?>
+                        <a href="/laporan/aktivitas" class="btn btn-outline-secondary"><i class="fas fa-history"></i> Aktivitas</a>
+                    <?php endif; ?>
+                    <?php if (can('laporan.export')): ?>
+                        <a href="/laporan/export-options" class="btn btn-info"><i class="fas fa-sliders-h"></i> Cetak Kustom</a>
+                        <div class="btn-group">
+                            <button type="button" class="btn btn-success dropdown-toggle" data-toggle="dropdown"><i class="fas fa-file-export"></i> Export</button>
+                            <div class="dropdown-menu dropdown-menu-right">
+                                <a class="dropdown-item" href="/laporan/export/excel?bulan=<?= $filterBulan ?>&tahun=<?= $filterTahun ?>"><i class="fas fa-file-excel text-success mr-2"></i> Excel (.xlsx)</a>
+                                <a class="dropdown-item" href="/laporan/export/pdf?bulan=<?= $filterBulan ?>&tahun=<?= $filterTahun ?>"><i class="fas fa-file-pdf text-danger mr-2"></i> PDF (.pdf)</a>
+                            </div>
                         </div>
+                    <?php endif; ?>
+                </div>
+            </form>
+
+            <!-- KPI strip -->
+            <div class="lap-kpis">
+                <div class="lap-kpi" style="--kpi-accent:#2563eb;">
+                    <span class="k-ico"><i class="fas fa-map-marker-alt"></i></span>
+                    <div class="k-body">
+                        <div class="k-label">Total Desa</div>
+                        <div class="k-value"><?= $totalDesa ?></div>
+                        <div class="k-sub">wilayah binaan</div>
                     </div>
                 </div>
-                <div class="col-md-3 col-6">
-                    <div class="info-box shadow-sm">
-                        <span class="info-box-icon bg-gradient-success">
-                            <i class="fas fa-check-double"></i>
-                        </span>
-                        <div class="info-box-content">
-                            <span class="info-box-text">Desa Lengkap</span>
-                            <span class="info-box-number"><?= $desaLengkap ?> / <?= $totalDesa ?></span>
-                        </div>
+                <div class="lap-kpi" style="--kpi-accent:#16a34a;">
+                    <span class="k-ico"><i class="fas fa-check-double"></i></span>
+                    <div class="k-body">
+                        <div class="k-label">Sudah Lapor</div>
+                        <div class="k-value"><?= $desaLengkap ?></div>
+                        <div class="k-sub">desa lengkap</div>
                     </div>
                 </div>
-                <div class="col-md-3 col-6">
-                    <div class="info-box shadow-sm">
-                        <span class="info-box-icon bg-gradient-info">
-                            <i class="fas fa-map-marker-alt"></i>
-                        </span>
-                        <div class="info-box-content">
-                            <span class="info-box-text">Desa Sudah Lapor</span>
-                            <span class="info-box-number"><?= $totalSudahSemua ?> / <?= $totalDesa ?></span>
-                        </div>
+                <div class="lap-kpi" style="--kpi-accent:#dc2626;">
+                    <span class="k-ico"><i class="fas fa-clock"></i></span>
+                    <div class="k-body">
+                        <div class="k-label">Belum Lapor</div>
+                        <div class="k-value"><?= $belumLapor ?></div>
+                        <div class="k-sub">perlu ditindak</div>
                     </div>
                 </div>
-                <div class="col-md-3 col-6">
-                    <div class="info-box shadow-sm">
-                        <span class="info-box-icon <?= $persenSemua == 100 ? 'bg-gradient-success' : ($persenSemua >= 50 ? 'bg-gradient-warning' : 'bg-gradient-danger') ?>">
-                            <i class="fas fa-percent"></i>
-                        </span>
-                        <div class="info-box-content">
-                            <span class="info-box-text">Capaian Keseluruhan</span>
-                            <span class="info-box-number"><?= $persenSemua ?>%</span>
-                        </div>
+                <div class="lap-kpi" style="--kpi-accent:<?= $capaianAccent ?>;">
+                    <span class="k-ico"><i class="fas fa-percent"></i></span>
+                    <div class="k-body">
+                        <div class="k-label">Capaian</div>
+                        <div class="k-value"><?= $persenSemua ?>%</div>
+                        <div class="k-sub">periode ini</div>
                     </div>
                 </div>
             </div>
 
-            <!-- Card Grid per Desa -->
-            <div class="row">
-                <?php foreach ($desaStats as $stat): ?>
-                    <?php
-                        $desa     = $stat['desa'];
-                        $persen   = $stat['persen'];
-                        $colorClass = $persen == 100 ? 'success' : ($persen >= 50 ? 'warning' : 'danger');
-                        $cardBorder = $persen == 100 ? 'card-success' : ($persen >= 50 ? 'card-warning' : 'card-danger');
-                    ?>
-                    <div class="col-md-4 col-sm-6">
-                        <div class="card card-outline <?= $cardBorder ?> shadow-sm mb-3">
-                            <div class="card-header">
-                                <h5 class="card-title mb-0">
-                                    <i class="fas fa-map-marker-alt mr-2 text-muted"></i>
-                                    <?= esc($desa['nama_desa']) ?>
-                                </h5>
-                                <div class="card-tools">
-                                    <?php if ($persen == 100): ?>
-                                        <span class="badge badge-success"><i class="fas fa-check mr-1"></i>Lengkap</span>
-                                    <?php elseif ($stat['sudah_lapor'] == 0): ?>
-                                        <span class="badge badge-danger">Belum Ada</span>
-                                    <?php else: ?>
-                                        <span class="badge badge-warning"><?= $persen ?>%</span>
-                                    <?php endif; ?>
-                                </div>
+            <!-- Card grid per desa -->
+            <?php if (empty($desaStats)): ?>
+                <div class="lap-panel"><div class="lap-empty">
+                    <div class="e-ico"><i class="fas fa-inbox"></i></div>
+                    <h5>Belum ada desa</h5>
+                    <p>Tidak ada wilayah desa pada kecamatan ini untuk periode terpilih.</p>
+                </div></div>
+            <?php else: ?>
+                <div class="lap-cardgrid">
+                    <?php foreach ($desaStats as $stat): ?>
+                        <?php
+                            $desa   = $stat['desa'];
+                            $persen = $stat['persen'];
+                            $accent = $persen == 100 ? '#16a34a' : ($persen >= 50 ? '#f59e0b' : '#dc2626');
+                            $barBg  = $persen == 100 ? '#16a34a' : ($persen >= 50 ? '#f59e0b' : '#dc2626');
+                        ?>
+                        <div class="lap-desa-card" style="--dc-accent:<?= $accent ?>;">
+                            <div class="dc-head">
+                                <div class="dc-title"><i class="fas fa-map-marker-alt"></i> <span><?= esc($desa['nama_desa']) ?></span></div>
+                                <?php if ($persen == 100): ?>
+                                    <span class="lap-pill ok"><i class="fas fa-check"></i> Lengkap</span>
+                                <?php elseif ($stat['sudah_lapor'] == 0): ?>
+                                    <span class="lap-pill bad"><i class="fas fa-times"></i> Belum</span>
+                                <?php else: ?>
+                                    <span class="lap-pill warn"><?= $persen ?>%</span>
+                                <?php endif; ?>
                             </div>
-                            <div class="card-body pb-2">
-                                <!-- Progress bar -->
-                                <div class="progress mb-2" style="height: 8px;">
-                                    <div class="progress-bar bg-<?= $colorClass ?>"
-                                        style="width: <?= $persen ?>%"
-                                        title="<?= $persen ?>% desa sudah lapor">
-                                    </div>
+                            <div class="dc-body">
+                                <div class="lap-prog" title="<?= $persen ?>% desa sudah lapor">
+                                    <span style="width:<?= $persen ?>%;background:<?= $barBg ?>;"></span>
                                 </div>
-
-                                <!-- Statistik laporan desa -->
-                                <div class="row text-center mb-2">
-                                    <div class="col-6">
-                                        <div class="text-success" style="font-size:11px;">Sudah Lapor</div>
-                                        <strong class="text-success"><?= $stat['sudah_lapor'] ?></strong>
+                                <div class="dc-stats">
+                                    <div class="dc-stat">
+                                        <div class="n" style="color:#16a34a;"><?= (int) $stat['sudah_lapor'] ?></div>
+                                        <div class="t">Sudah Lapor</div>
                                     </div>
-                                    <div class="col-6">
-                                        <div class="text-danger" style="font-size:11px;">Belum Lapor</div>
-                                        <strong class="text-danger"><?= $stat['belum_lapor'] ?></strong>
+                                    <div class="dc-stat">
+                                        <div class="n" style="color:#dc2626;"><?= (int) $stat['belum_lapor'] ?></div>
+                                        <div class="t">Belum Lapor</div>
                                     </div>
                                 </div>
                             </div>
-                            <div class="card-footer p-2 text-right">
-                                <button type="button"
-                                    class="btn btn-sm btn-outline-secondary btn-detail-desa"
-                                    data-id="<?= $desa['id_desa'] ?>"
-                                    data-nama="<?= esc($desa['nama_desa']) ?>"
+                            <div class="dc-foot">
+                                <button type="button" class="btn btn-sm btn-outline-secondary btn-detail-desa"
+                                    data-id="<?= $desa['id_desa'] ?>" data-nama="<?= esc($desa['nama_desa']) ?>"
                                     data-toggle="modal" data-target="#modalDetailDesa">
-                                    <i class="fas fa-list mr-1"></i> Lihat Detail
+                                    <i class="fas fa-list"></i> Detail
                                 </button>
-                                <a href="/laporan?id_desa=<?= $desa['id_desa'] ?>&bulan=<?= $filterBulan ?>&tahun=<?= $filterTahun ?>"
+                                <a href="<?= base_url('data-tabel') ?>?id_desa=<?= (int) $desa['id_desa'] ?>&bulan=<?= (int) $filterBulan ?>&tahun=<?= (int) $filterTahun ?>"
                                     class="btn btn-sm btn-outline-primary">
-                                    <i class="fas fa-table mr-1"></i> Tabel Lengkap
+                                    <i class="fas fa-table"></i> Tabel
                                 </a>
                             </div>
                         </div>
-                    </div>
-                <?php endforeach; ?>
-            </div>
+                    <?php endforeach; ?>
+                </div>
+            <?php endif; ?>
 
         </div>
     </section>
@@ -237,13 +210,13 @@ document.addEventListener('DOMContentLoaded', function () {
                     return $('<span>').text(str).html();
                 }
 
-                let html = '<table class="table table-sm table-bordered">';
-                html += '<thead class="bg-light"><tr><th class="text-center">Status</th><th class="text-center">Jiwa</th><th class="text-center">KK</th><th class="text-center">Aksi</th></tr></thead><tbody>';
+                let html = '<div class="lap-tablewrap"><table class="lap-table">';
+                html += '<thead><tr><th class="ctr">Status</th><th class="num">Jiwa</th><th class="num">KK</th><th class="ctr">Aksi</th></tr></thead><tbody>';
 
                 res.data.forEach(function (row) {
                     const statusBadge = row.id_laporan
-                        ? '<span class="badge badge-success"><i class="fas fa-check mr-1"></i>Sudah Lapor</span>'
-                        : '<span class="badge badge-danger"><i class="fas fa-times mr-1"></i>Belum Lapor</span>';
+                        ? '<span class="lap-pill ok"><i class="fas fa-check"></i> Sudah Lapor</span>'
+                        : '<span class="lap-pill bad"><i class="fas fa-times"></i> Belum Lapor</span>';
 
                     const jiwa = row.id_laporan ? (parseInt(row.jiwa_l) + parseInt(row.jiwa_p)).toLocaleString('id-ID') : '-';
                     const kk   = row.id_laporan ? (parseInt(row.kk_l)   + parseInt(row.kk_p)).toLocaleString('id-ID')   : '-';
@@ -254,15 +227,15 @@ document.addEventListener('DOMContentLoaded', function () {
                         ? `<button type="button" class="btn btn-xs btn-info btn-riwayat" data-id="${idLaporan}" title="Riwayat"><i class="fas fa-history"></i></button>`
                         : `<span class="text-muted">-</span>`;
 
-                    html += `<tr class="${idLaporan ? '' : 'table-danger'}">`;
-                    html += `<td class="text-center">${statusBadge}</td>`;
-                    html += `<td class="text-center">${jiwa}</td>`;
-                    html += `<td class="text-center">${kk}</td>`;
-                    html += `<td class="text-center">${aksi}</td>`;
+                    html += `<tr>`;
+                    html += `<td class="ctr">${statusBadge}</td>`;
+                    html += `<td class="num">${jiwa}</td>`;
+                    html += `<td class="num">${kk}</td>`;
+                    html += `<td class="ctr">${aksi}</td>`;
                     html += '</tr>';
                 });
 
-                html += '</tbody></table>';
+                html += '</tbody></table></div>';
                 $('#modalDesaContent').html(html);
             } else {
                 $('#modalDesaContent').html('<p class="text-danger">Gagal memuat data.</p>');
