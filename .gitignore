@@ -130,3 +130,9 @@ _modules/*
 # Scratch/working artifacts
 /scratch/
 nul
+
+# --- Catatan deploy LOKAL (berisi kredensial/host asli) — JANGAN di-commit ---
+DEPLOY.local.md
+
+# --- Artefak build rilis (zip patch) ---
+deploy-build/
