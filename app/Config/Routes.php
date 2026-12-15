@@ -20,6 +20,8 @@ $routes->post('/logout', 'AuthController::logout');
 
 // Dashboard Routes (perlu login)
 $routes->get('/dashboard', 'DashboardController::index');
+$routes->get('/dashboard/chart', 'DashboardController::chart');
+$routes->post('/dashboard/chart/generate', 'DashboardController::generateChart');
 $routes->get('/profile', 'AuthController::profile');
 $routes->post('/profile/update', 'AuthController::update_profile');
 $routes->post('/profile/password', 'AuthController::change_password');

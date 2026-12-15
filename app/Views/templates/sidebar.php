@@ -2,8 +2,8 @@
 <aside class="main-sidebar sidebar-dark-primary elevation-4">
     <!-- Brand Logo -->
     <a href="<?= base_url('dashboard') ?>" class="brand-link">
-        <img src="<?= base_url('assets/') ?>dist/img/erdekatala.png" alt="Erdekatala Logo" style="width: 160px;"
-            class="brand-image" style="opacity: .8">
+        <img src="<?= base_url('assets/') ?>dist/img/erdekatala.png" alt="Erdekatala Logo"
+            class="brand-image" style="height:46px;width:auto;max-width:120px;display:block;margin:0 auto;opacity:.9">
     </a>
 
     <!-- Sidebar -->
@@ -44,6 +44,12 @@
                     <a href="<?= base_url('dashboard') ?>" class="nav-link <?= ($s1 == 'dashboard') ? 'active' : '' ?>">
                         <i class="nav-icon fas fa-tachometer-alt"></i>
                         <p>Dashboard</p>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="<?= base_url('dashboard/chart') ?>" class="nav-link <?= ($s2 == 'chart') ? 'active' : '' ?>">
+                        <i class="nav-icon fas fa-file-pdf"></i>
+                        <p>Generate Chart PDF</p>
                     </a>
                 </li>
                 <?php endif; ?>

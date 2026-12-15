@@ -29,9 +29,8 @@
         <!-- user -->
         <li class="nav-item dropdown">
             <a class="nav-link" data-toggle="dropdown" href="#">
-                <i class="fas fa-user-circle">
-                    <?= esc(session()->get('username')) ?>
-                </i>
+                <i class="fas fa-user-circle"></i>
+                <span style="font-style:normal;font-weight:600;font-size:.92rem;"><?= esc(session()->get('username')) ?></span>
             </a>
             <div class="dropdown-menu dropdown-menu-lg dropdown-menu-right">
                 <span class="dropdown-item dropdown-header"><?= esc(session()->get('nama_lengkap')); ?></span>

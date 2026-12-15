@@ -6,6 +6,9 @@ use App\Controllers\BaseController;
 use App\Models\LaporanAgregatModel;
 use App\Models\KecamatanModel;
 use App\Models\DesaModel;
+use App\Libraries\ChartPdf;
+use App\Libraries\BkkbnMirrorService;
+use App\Models\ProfilDukcapilModel;
 
 class DashboardController extends BaseController
 {
@@ -152,6 +155,188 @@ class DashboardController extends BaseController
         ];
 
         return view('dashboard/index', $data);
+    }
+
+    /** Form generate chart PDF per subjudul (semua role yang bisa lihat dashboard). */
+    public function chart()
+    {
+        if (!can('dashboard.view')) {
+            return redirect()->to('/profile')->with('error', 'Akses dashboard ditolak.');
+        }
+        $scope = role_scope();
+        $user  = session()->get();
+        $kecModel  = new KecamatanModel();
+        $desaModel = new DesaModel();
+
+        $listKecamatan = [];
+        $listDesa = [];
+        $selKec = null;
+        $selDesa = null;
+        if ($scope === 'dinas') {
+            $listKecamatan = $kecModel->orderBy('nama_kecamatan')->findAll();
+        } elseif ($scope === 'kecamatan') {
+            $selKec       = (int) $user['id_kecamatan'];
+            $listKecamatan = $kecModel->find($selKec) ? [$kecModel->find($selKec)] : [];
+            $listDesa     = $desaModel->where('id_kecamatan', $selKec)->orderBy('nama_desa')->findAll();
+        } else {
+            $selDesa = (int) $user['id_desa'];
+            $d = $desaModel->find($selDesa);
+            $selKec = $d ? (int) $d['id_kecamatan'] : null;
+            $listDesa = $d ? [$d] : [];
+            $listKecamatan = $selKec ? [$kecModel->find($selKec)] : [];
+        }
+
+        return view('dashboard/chart', array_merge(compact('listKecamatan', 'listDesa', 'selKec', 'selDesa', 'scope'), ['title' => 'Generate Chart PDF']));
+    }
+
+    /** Generate PDF: 1 halaman per subjudul berdata untuk desa terpilih. */
+    public function generateChart()
+    {
+        if (!can('dashboard.view')) {
+            return redirect()->to('/profile')->with('error', 'Akses dashboard ditolak.');
+        }
+        $idDesa = (int) $this->request->getPost('id_desa');
+        $idKec  = (int) $this->request->getPost('id_kecamatan');
+        $scope  = role_scope();
+        $user   = session()->get();
+
+        // Kunci scope: abaikan input di luar wilayah role.
+        if ($scope === 'desa') {
+            $idDesa = (int) $user['id_desa'];
+        } elseif ($scope === 'kecamatan') {
+            $idKec = (int) $user['id_kecamatan'];
+        }
+        if ($idDesa <= 0) {
+            return redirect()->back()->with('error', 'Pilih desa terlebih dahulu.');
+        }
+
+        $desaModel = new DesaModel();
+        $desa = $desaModel->find($idDesa);
+        if (! $desa || ($scope === 'kecamatan' && (int) $desa['id_kecamatan'] !== $idKec)) {
+            return redirect()->back()->with('error', 'Desa tidak ditemukan / di luar wilayah Anda.');
+        }
+        $idKec  = (int) $desa['id_kecamatan'];
+        $kecRow = (new KecamatanModel())->find($idKec);
+        $namaKec = $kecRow['nama_kecamatan'] ?? '';
+
+        // Sumber data: snapshot Dukcapil terbaru per desa, fallback laporan desa terbaru.
+        $duk = (new ProfilDukcapilModel())
+            ->where('id_desa', $idDesa)
+            ->orderBy('tahun DESC')->orderBy('semester DESC')->orderBy('id_profil DESC')
+            ->first();
+        $row = $duk;
+        $sumber = $duk ? ('DKB Dukcapil SM ' . $duk['semester'] . '/' . $duk['tahun']) : 'Laporan desa';
+        if (! $duk) {
+            $row = $this->laporanModel->where('id_desa', $idDesa)->orderBy('tahun DESC')->orderBy('bulan DESC')->orderBy('id_laporan DESC')->first();
+        }
+        if (! $row) {
+            return redirect()->back()->with('error', 'Belum ada data untuk desa ini.');
+        }
+
+        $logoAbs = FCPATH . 'assets/img/logoheader.png';
+        $pages = ChartPdf::pagesFromRow($row, $desa['nama_desa'], $namaKec, $sumber, $logoAbs);
+
+        // Keluarga PUS KB & Non KB: utamakan SIGA (Dallap Tabel11 vs Tabel10 per desa),
+        // fallback data DB (kb_aktif vs jml_pus). Disisipkan setelah topik Kontrasepsi.
+        $pusKbPage = $this->bkkbnPusKbPage($desa['nama_desa'], $namaKec);
+        if ($pusKbPage === null && (int) ($row['jml_pus'] ?? 0) > 0) {
+            $kbAktif = (int) ($row['kb_aktif'] ?? 0);
+            $pusKbPage = ChartPdf::pageFromSeries(
+                'Jumlah Keluarga Status PUS KB & Non KB',
+                [['label' => 'PUS KB', 'value' => $kbAktif], ['label' => 'Non KB', 'value' => max(0, (int) $row['jml_pus'] - $kbAktif)]],
+                $desa['nama_desa'] . ' · ' . $namaKec . ' · ' . $sumber,
+                'PUS KB = kb_aktif; Non KB = jml_pus − kb_aktif (data laporan).', 'kolom'
+            );
+        }
+        $anchor = null;
+        foreach ($pages as $i => $p) {
+            if ($p['judul'] === 'Jumlah Penggunaan Metode Kontrasepsi PUS KB') { $anchor = $i + 1; break; }
+        }
+        if ($pusKbPage !== null) {
+            array_splice($pages, $anchor ?? count($pages), 0, [$pusKbPage]);
+        }
+
+        // SIGA BKKBN (cache-only): Cakupan Bangga Kencana per desa (PKB/UPPKA/BKB/BKL/BKR/PIK Remaja).
+        $dallapPage = $this->bkkbnDallapPage($desa['nama_desa'], $namaKec);
+        if ($dallapPage !== null) {
+            array_splice($pages, ($anchor ?? count($pages)) + ($pusKbPage !== null ? 1 : 0), 0, [$dallapPage]);
+        }
+        if ($pages === []) {
+            return redirect()->back()->with('error', 'Tidak ada data chart untuk desa ini.');
+        }
+
+        $filename = 'Chart_' . preg_replace('/[^A-Za-z0-9]+/', '_', $desa['nama_desa']) . '_' . preg_replace('/[^A-Za-z0-9]+/', '_', $namaKec) . '.pdf';
+        return $this->response
+            ->setHeader('Content-Type', 'application/pdf')
+            ->setHeader('Content-Disposition', 'attachment; filename="' . $filename . '"')
+            ->setBody(ChartPdf::renderPdf($pages, $logoAbs, $sumber . ' · Erdekatala'));
+    }
+
+    /** Baris desa dari cache Dallap per-kecamatan SIGA + metadata cache. Null bila tidak ada. */
+    private function bkkbnDallapRow(string $namaDesa, string $namaKec): ?array
+    {
+        $svc = new BkkbnMirrorService();
+        $idBkkbn = null;
+        foreach ($svc->kecamatanMap() as $nama => $id) {
+            if (strcasecmp($nama, $namaKec) === 0) { $idBkkbn = (int) $id; break; }
+        }
+        if ($idBkkbn === null) {
+            return null;
+        }
+        $data = $svc->fetchDallapMatrixKecamatan(2026, 8, $idBkkbn, $namaKec); // bulan default warmup
+        foreach ($data['rows'] ?? [] as $r) {
+            if (strcasecmp(trim((string) ($r['nama'] ?? '')), $namaDesa) === 0) {
+                return ['row' => $r, 'updated_at' => $data['updated_at'] ?? null];
+            }
+        }
+        return null;
+    }
+
+    /** Halaman SIGA: PUS KB vs Non KB untuk satu desa dari cache Dallap. Null bila tidak ada. */
+    private function bkkbnPusKbPage(string $namaDesa, string $namaKec): ?array
+    {
+        $hit = $this->bkkbnDallapRow($namaDesa, $namaKec);
+        if ($hit === null) {
+            return null;
+        }
+        $r   = $hit['row'];
+        $pus = (int) ($r['qty']['Tabel10'] ?? 0);
+        $kb  = (int) ($r['qty']['Tabel11'] ?? 0);
+        if ($pus <= 0) {
+            return null;
+        }
+        return ChartPdf::pageFromSeries(
+            'Jumlah Keluarga Status PUS KB & Non KB',
+            [['label' => 'PUS KB', 'value' => $kb], ['label' => 'Non KB', 'value' => max(0, $pus - $kb)]],
+            $namaDesa . ' · ' . $namaKec . ' · SIGA BKKBN (cache ' . ($hit['updated_at'] ?? '-') . ')',
+            'PUS KB = KB Aktif (SIGA Tabel11); Non KB = PUS (SIGA Tabel10) − KB Aktif.', 'kolom'
+        );
+    }
+
+    /** Halaman SIGA: cakupan program Bangga Kencana per desa (PKB/UPPKA/BKB/BKL/BKR/PIK Remaja). */
+    private function bkkbnDallapPage(string $namaDesa, string $namaKec): ?array
+    {
+        $hit = $this->bkkbnDallapRow($namaDesa, $namaKec);
+        if ($hit === null) {
+            return null;
+        }
+        $defs = ['Tabel2A' => 'PKB', 'Tabel11A' => 'UPPKA', 'Tabel3A' => 'BKB', 'Tabel10A' => 'BKL', 'Tabel9B' => 'BKR', 'Tabel12A' => 'PIK Remaja'];
+        $seri = [];
+        foreach ($defs as $report => $label) {
+            $v = (int) ($hit['row']['qty'][$report] ?? 0);
+            if ($v > 0) {
+                $seri[] = ['label' => $label, 'value' => $v];
+            }
+        }
+        if ($seri === []) {
+            return null;
+        }
+        return ChartPdf::pageFromSeries(
+            'Cakupan Program Bangga Kencana per Desa (SIGA BKKBN)',
+            $seri,
+            $namaDesa . ' · ' . $namaKec . ' · SIGA BKKBN (cache ' . ($hit['updated_at'] ?? '-') . ')',
+            'Qty Dallap per program: PKB, UPPKA, BKB, BKL, BKR, PIK Remaja.', 'kolom'
+        );
     }
 
     // AJAX endpoint untuk chained dropdown (dipakai UI yang butuh memilih desa:
