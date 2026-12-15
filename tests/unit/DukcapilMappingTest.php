@@ -553,6 +553,38 @@ final class DukcapilMappingTest extends CIUnitTestCase
         $this->assertSame($e['kb_aktif'], $e['jml_penggunaan_alat_kontrasepsi']);
     }
 
+    /**
+     * Regresi anomali A3: dulu RASIO_KAWIN dkk adalah rasio JIWA/KK (total
+     * 2,869) sehingga Sigma status kawin ≈ 2,87 × kk_total → warning A3 di
+     * 100% desa. Sekarang total rasio = 1,0 dan Sigma == kk_total persis.
+     */
+    public function testStatusKawinTotalSamaDenganKkTotal(): void
+    {
+        foreach ([7, 13, 99, 100, 236, 801, 1484, 4037, 4567] as $kkTotal) {
+            $e = $this->map->estimasiTanpaSumber($kkTotal, $kkTotal * 3);
+
+            $sum = (int) $e['kk_kawin'] + (int) $e['kk_belum_kawin']
+                 + (int) $e['kk_cerai_hidup'] + (int) $e['kk_cerai_mati'];
+
+            $this->assertSame($kkTotal, $sum, "Sigma status kawin harus == kk_total ($kkTotal)");
+            foreach (['kk_kawin', 'kk_belum_kawin', 'kk_cerai_hidup', 'kk_cerai_mati'] as $c) {
+                $this->assertGreaterThanOrEqual(0, (int) $e[$c], "$c tidak boleh negatif");
+            }
+        }
+    }
+
+    public function testRasioStatusKawinTidakLagiRasioJiwaKk(): void
+    {
+        // Nilai lama 1.273284 + 1.395591 + 0.066742 + 0.133445 = 2,869 (salah).
+        $e = $this->map->estimasiTanpaSumber(1000, 3000);
+        $sum = (int) $e['kk_kawin'] + (int) $e['kk_belum_kawin']
+             + (int) $e['kk_cerai_hidup'] + (int) $e['kk_cerai_mati'];
+
+        $this->assertSame(1000, $sum, 'total rasio harus 1,0 — bukan 2,87 × KK');
+        $this->assertLessThan(700, (int) $e['kk_kawin'], 'kk_kawin ~0,44 × KK, bukan 1,27 × KK');
+        $this->assertGreaterThan(0, (int) $e['kk_cerai_hidup']);
+    }
+
     public function testSemesterDanTahunIkutMasuk(): void
     {
         $r = $this->map->petakSatuDesa($this->barisSintetis(), 2, 2027);

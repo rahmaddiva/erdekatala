@@ -23,11 +23,22 @@ use CodeIgniter\CLI\CLI;
  * panjang, warm-up selalu gagal dan landing page menampilkan cache berhari-hari.
  *
  * Pemakaian:
- *   php spark bkkbn:warmup                    # KRS kabupaten + 11 kecamatan
+ *   php spark bkkbn:warmup                    # KRS + YanKB + Dallap kab + 1 kecamatan (rotasi) Dallap
  *   php spark bkkbn:warmup --only krs         # hanya KRS
  *   php spark bkkbn:warmup --only yankb       # hanya laporan YanKB
- *   php spark bkkbn:warmup --only dallap      # hanya matriks Dallap
+ *   php spark bkkbn:warmup --only dallap      # hanya matriks Dallap kabupaten
+ *   php spark bkkbn:warmup --only dallap-kec  # Dallap per-kecamatan (default: rotasi 1 kecamatan/run)
+ *   php spark bkkbn:warmup --only dallap-kec --kec all      # semua 11 kecamatan (seed awal, lama)
+ *   php spark bkkbn:warmup --only dallap-kec --kec 5847     # kecamatan tertentu (id BKKBN)
+ *   php spark bkkbn:warmup --only dallap-kec --kec pelaihari
  *   php spark bkkbn:warmup --bulan 9          # bulan laporan YanKB/Dallap
+ *
+ * Dallap per-kecamatan (rincian per desa, dipakai AJAX getDallapDesa saat user
+ * klik ▶) = 8 laporan JasperReports per kecamatan (bisa 1–2 menit). Menarik
+ * semua 11 kecamatan sekaligus terlalu berat, jadi mode `all` dan
+ * `--only dallap-kec` tanpa `--kec` menarik SATU kecamatan bergiliran
+ * (state di writable/cache/dallap_kec_rotasi.txt) — semua kecamatan segar
+ * setelah ~11 putaran cron.
  *
  * Catatan: parser CLI CodeIgniter hanya mengenal opsi bergaya `--nama nilai`
  * (dipisah spasi). Bentuk `--nama=nilai` TIDAK terbaca dan akan diabaikan
@@ -38,7 +49,7 @@ class BkkbnWarmup extends BaseCommand
     protected $group       = 'Erdekatala';
     protected $name        = 'bkkbn:warmup';
     protected $description = 'Panaskan cache mirror BKKBN (KRS + YanKB + Dallap) agar landing page tidak menampilkan data basi.';
-    protected $usage       = 'bkkbn:warmup [--only krs|yankb|dallap|all] [--bulan 1..12] [--tahun YYYY]';
+    protected $usage       = 'bkkbn:warmup [--only krs|yankb|dallap|dallap-kec|all] [--bulan 1..12] [--tahun YYYY] [--kec <id|nama|all>]';
 
     /** Jeda antar-request (mikrodetik) — sopan terhadap gateway, tidak memicu rate limit. */
     private const JEDA_US = 250_000;
@@ -53,12 +64,24 @@ class BkkbnWarmup extends BaseCommand
             CLI::error('Bulan harus 1-12.');
             return EXIT_ERROR;
         }
-        if (!in_array($only, ['all', 'krs', 'yankb', 'dallap'], true)) {
-            CLI::error('--only harus salah satu dari: all, krs, yankb, dallap');
+        if (!in_array($only, ['all', 'krs', 'yankb', 'dallap', 'dallap-kec'], true)) {
+            CLI::error('--only harus salah satu dari: all, krs, yankb, dallap, dallap-kec');
             return EXIT_ERROR;
         }
 
         $svc = new BkkbnMirrorService();
+
+        // Target kecamatan untuk Dallap per-kecamatan. Mode `all` & `dallap-kec`
+        // tanpa --kec memakai rotasi 1 kecamatan per run; --kec all menarik semua
+        // (seed awal / manual); --kec <id|nama> menarik kecamatan tertentu.
+        $kecTargets = [];
+        if ($only === 'all' || $only === 'dallap-kec') {
+            $kecTargets = $this->targetKecamatan($svc, $this->opsi('kec'));
+            if ($kecTargets === null) {
+                CLI::error('--kec tidak dikenal. Pakai id BKKBN (mis. 5847), nama kecamatan, atau "all".');
+                return EXIT_ERROR;
+            }
+        }
 
         // 1. Hapus penanda throttle supaya fetch benar-benar dicoba.
         //    Tanpa ini, kegagalan < 10 menit terakhir membuat semua request
@@ -73,7 +96,7 @@ class BkkbnWarmup extends BaseCommand
         if ($only === 'all' || $only === 'yankb') {
             $polaThrottle[] = 'yankb_attempt_*.txt';
         }
-        if ($only === 'all' || $only === 'dallap') {
+        if (in_array($only, ['all', 'dallap', 'dallap-kec'], true)) {
             $polaThrottle[] = 'dallap_attempt_*.txt';
         }
         foreach ($polaThrottle as $pola) {
@@ -81,7 +104,7 @@ class BkkbnWarmup extends BaseCommand
                 @unlink($f);
             }
         }
-        $mtimeAsli = $this->rewindTime($tahun, $only, $bulan);
+        $mtimeAsli = $this->rewindTime($tahun, $only, $bulan, $kecTargets);
 
         $hasil = [];
 
@@ -93,6 +116,9 @@ class BkkbnWarmup extends BaseCommand
         }
         if ($only === 'all' || $only === 'dallap') {
             $hasil[] = $this->warmDallap($svc, $tahun, $bulan);
+        }
+        if (($only === 'all' || $only === 'dallap-kec') && $kecTargets) {
+            $hasil[] = $this->warmDallapKec($svc, $tahun, $bulan, $kecTargets);
         }
 
         $dipulihkan = $this->pulihkanMtime($mtimeAsli);
@@ -189,6 +215,112 @@ class BkkbnWarmup extends BaseCommand
         ];
     }
 
+    /**
+     * Tarik matriks Dallap per-kecamatan (rincian per desa) untuk kecamatan
+     * target. Dipakai AJAX getDallapDesa (expand ▶ di tab Dallap & PUS/KB);
+     * 8 laporan JasperReports per kecamatan, jadi dipanggil bergiliran.
+     *
+     * @param array<string,int> $kecTargets nama => id BKKBN
+     */
+    private function warmDallapKec(BkkbnMirrorService $svc, int $tahun, int $bulan, array $kecTargets): array
+    {
+        CLI::write('Dallap per-kecamatan — rincian desa', 'yellow');
+        $t0 = microtime(true);
+
+        $ok = 0;
+        $gagal = [];
+        foreach ($kecTargets as $nama => $id) {
+            $r = $svc->fetchDallapMatrixKecamatan($tahun, $bulan, (int) $id, $nama);
+            $rows = count($r['rows'] ?? []);
+            $berhasil = $rows > 0;
+            $this->baris('Dallap-kec', $nama, $berhasil, $rows, $r['error'] ?? null, 'baris');
+            $berhasil ? $ok++ : $gagal[] = $nama;
+        }
+
+        return [
+            'nama'  => 'Dallap-kec',
+            'ok'    => $ok,
+            'total' => count($kecTargets),
+            'gagal' => $gagal,
+            'detik' => round(microtime(true) - $t0, 1),
+        ];
+    }
+
+    /**
+     * Tentukan kecamatan target Dallap per-kecamatan.
+     *
+     * --kec kosong  → rotasi 1 kecamatan per run (state file di cache).
+     * --kec all     → semua kecamatan (seed awal; lama, ±1–2 mnt/kecamatan).
+     * --kec <id>    → id BKKBN (mis. 5847).
+     * --kec <nama>  → nama kecamatan (case-insensitive, '-'/'_' dianggap spasi).
+     *
+     * @param array<string,int> $map nama => id BKKBN
+     * @return array<string,int>|null null bila --kec tidak dikenal
+     */
+    private function targetKecamatan(BkkbnMirrorService $svc, ?string $kec): ?array
+    {
+        $map = $svc->kecamatanMap();
+        $kec = $kec === null ? '' : trim($kec);
+
+        if ($kec === '') {
+            return $this->rotasiKecamatan($map);
+        }
+        if (strtolower($kec) === 'all') {
+            return $map;
+        }
+        if (ctype_digit($kec)) {
+            $id = (int) $kec;
+            foreach ($map as $nama => $v) {
+                if ((int) $v === $id) {
+                    return [$nama => $id];
+                }
+            }
+            return null;
+        }
+
+        $norm = static function (string $s): string {
+            $s = strtoupper(trim(str_replace(['_', '-'], ' ', $s)));
+            return preg_replace('/\s+/', ' ', $s) ?? $s;
+        };
+        $target = $norm($kec);
+        foreach ($map as $nama => $id) {
+            if ($norm($nama) === $target) {
+                return [$nama => $id];
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Rotasi deterministik 1 kecamatan per run: baca indeks berikutnya dari
+     * writable/cache/dallap_kec_rotasi.txt lalu simpan indeks sesudahnya.
+     * Semua kecamatan mendapat giliran setelah N putaran warm-up.
+     *
+     * @param array<string,int> $map nama => id BKKBN
+     * @return array<string,int>
+     */
+    private function rotasiKecamatan(array $map): array
+    {
+        $names = array_keys($map);
+        $n = count($names);
+        if ($n === 0) {
+            return [];
+        }
+        $stateFile = WRITEPATH . 'cache/dallap_kec_rotasi.txt';
+        $idx = is_file($stateFile) ? (int) trim((string) @file_get_contents($stateFile)) : 0;
+        $idx = (($idx % $n) + $n) % $n;
+
+        $nama = $names[$idx];
+        $next = ($idx + 1) % $n;
+        if (!is_dir(dirname($stateFile))) {
+            @mkdir(dirname($stateFile), 0755, true);
+        }
+        @file_put_contents($stateFile, (string) $next);
+
+        return [$nama => $map[$nama]];
+    }
+
     /** Satu baris hasil warm-up. */
     private function baris(string $kelompok, string $nama, bool $ok, int $jumlah, ?string $error, string $satuan = 'baris'): void
     {
@@ -232,7 +364,7 @@ class BkkbnWarmup extends BaseCommand
      * dan fetch benar-benar dijalankan. Kalau tidak, warm-up hanya akan
      * membaca cache (yang basi) tanpa menarik data baru.
      */
-    private function rewindTime(int $tahun, string $only, int $bulan): array
+    private function rewindTime(int $tahun, string $only, int $bulan, array $kecTargets = []): array
     {
         // HANYA file yang benar-benar akan di-refresh oleh perintah ini.
         // Sengaja sempit: menyentuh file lain (mis. Dallap per-kecamatan yang
@@ -252,6 +384,15 @@ class BkkbnWarmup extends BaseCommand
             foreach (BkkbnMirrorService::dallapReportDefs() as $nama => $def) {
                 $suffix = $def['monthly'] ? '_' . str_pad((string) $bulan, 2, '0', STR_PAD_LEFT) : '';
                 $files[] = WRITEPATH . 'cache/dallap_' . $nama . '_' . $tahun . $suffix . '.html';
+            }
+        }
+        if (($only === 'all' || $only === 'dallap-kec') && $kecTargets) {
+            // Level per-kecamatan untuk target rotasi / --kec.
+            foreach (BkkbnMirrorService::dallapReportDefs() as $nama => $def) {
+                $suffix = $def['monthly'] ? '_' . str_pad((string) $bulan, 2, '0', STR_PAD_LEFT) : '';
+                foreach ($kecTargets as $id) {
+                    $files[] = WRITEPATH . 'cache/dallap_' . $nama . '_' . $tahun . $suffix . '_kec' . (int) $id . '.html';
+                }
             }
         }
 
@@ -306,7 +447,7 @@ class BkkbnWarmup extends BaseCommand
         CLI::table($rows, ['Bagian', 'Berhasil', 'Durasi', 'Gagal']);
 
         $konteks = 'tahun ' . $tahun;
-        if ($only === 'yankb' || $only === 'dallap' || $only === 'all') {
+        if (in_array($only, ['yankb', 'dallap', 'dallap-kec', 'all'], true)) {
             $konteks .= ', bulan ' . $bulan;
         }
         CLI::write('Ringkasan: ' . $okTotal . '/' . $semua . ' berhasil (' . $konteks . ')');

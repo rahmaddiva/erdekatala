@@ -46,6 +46,12 @@ class BkkbnMirrorService
         return $this->fetchDallapMatrixInternal($tahun, $bulan);
     }
 
+    /** Matriks Dallap level per-kecamatan (rincian per desa) — dipakai warmup rotasi. */
+    public function fetchDallapMatrixKecamatan(int $tahun, int $bulan, int $idKecamatanBkkbn, ?string $namaKecamatan = null): array
+    {
+        return $this->fetchDallapMatrixInternal($tahun, $bulan, $idKecamatanBkkbn, $namaKecamatan);
+    }
+
     /**
      * Definisi laporan Dallap (reportName => ['label','qtyCol','category','monthly']).
      * Dipakai command warm-up untuk menghitung nama file cache tanpa

@@ -3410,11 +3410,14 @@ $renderYankbTable = static function (array $data): string {
                     const res = await fetch(dallapDesaUrl + '/' + encodeURIComponent(slug), { headers: { 'Accept': 'application/json' } });
                     const json = await res.json();
                     loadTr.remove();
-                    if (!res.ok || !json || json.error) {
+                    const rows = (json && Array.isArray(json.rows)) ? json.rows : [];
+                    // Error hanya menggagalkan tampilan bila TIDAK ada baris sama sekali.
+                    // Cache basi tetap berisi rows + pesan error → tetap dirender dengan peringatan.
+                    if (!res.ok || !json || !rows.length) {
                         const errTr = document.createElement('tr');
                         errTr.className = 'krs-loading';
                         errTr.dataset.parent = parentId;
-                        errTr.innerHTML = `<td class="wilayah" colspan="8">${(json && json.error) || 'Gagal memuat data desa.'}</td>`;
+                        errTr.innerHTML = `<td class="wilayah" colspan="8">${String((json && json.error) || 'Gagal memuat data desa.').replace(/</g, '&lt;')}</td>`;
                         parentRow.after(errTr);
                         this.classList.remove('open');
                         this.textContent = '▶';
@@ -3423,7 +3426,15 @@ $renderYankbTable = static function (array $data): string {
 
                     const defs = json.defs || {};
                     let anchor = parentRow;
-                    (json.rows || []).forEach((r, di) => {
+                    if (json.error) {
+                        const warnTr = document.createElement('tr');
+                        warnTr.className = 'krs-loading';
+                        warnTr.dataset.parent = parentId;
+                        warnTr.innerHTML = `<td class="wilayah" colspan="8"><i class="bi bi-info-circle me-1"></i>${String(json.error).replace(/</g, '&lt;')}</td>`;
+                        parentRow.after(warnTr);
+                        anchor = warnTr;
+                    }
+                    rows.forEach((r, di) => {
                         const tr = document.createElement('tr');
                         tr.className = 'dallap-desa';
                         tr.dataset.parent = parentId;
@@ -3443,7 +3454,7 @@ $renderYankbTable = static function (array $data): string {
                     let totCells = `<td class="wilayah" colspan="2">JUMLAH TOTAL</td>`;
                     Object.keys(defs).forEach(rn => {
                         let s = 0;
-                        (json.rows || []).forEach(r => { const v = (r.qty && r.qty[rn]); if (v !== null && v !== undefined) s += v; });
+                        rows.forEach(r => { const v = (r.qty && r.qty[rn]); if (v !== null && v !== undefined) s += v; });
                         totCells += `<td class="n">${s.toLocaleString('id-ID')}</td>`;
                     });
                     totTr.innerHTML = totCells;
@@ -3492,11 +3503,14 @@ $renderYankbTable = static function (array $data): string {
                     const res = await fetch(dallapDesaUrl + '/' + encodeURIComponent(slug) + '?bulan=' + encodeURIComponent(pkbBulan), { headers: { 'Accept': 'application/json' } });
                     const json = await res.json();
                     loadTr.remove();
-                    if (!res.ok || !json || json.error) {
+                    const rows = (json && Array.isArray(json.rows)) ? json.rows : [];
+                    // Error hanya menggagalkan tampilan bila TIDAK ada baris sama sekali.
+                    // Cache basi tetap berisi rows + pesan error → tetap dirender dengan peringatan.
+                    if (!res.ok || !json || !rows.length) {
                         const errTr = document.createElement('tr');
                         errTr.className = 'krs-loading';
                         errTr.dataset.parent = parentId;
-                        errTr.innerHTML = `<td class="wilayah" colspan="4">${(json && json.error) || 'Gagal memuat data desa.'}</td>`;
+                        errTr.innerHTML = `<td class="wilayah" colspan="4">${String((json && json.error) || 'Gagal memuat data desa.').replace(/</g, '&lt;')}</td>`;
                         parentRow.after(errTr);
                         this.classList.remove('open');
                         this.textContent = '▶';
@@ -3504,7 +3518,15 @@ $renderYankbTable = static function (array $data): string {
                     }
 
                     let anchor = parentRow;
-                    (json.rows || []).forEach((r, di) => {
+                    if (json.error) {
+                        const warnTr = document.createElement('tr');
+                        warnTr.className = 'krs-loading';
+                        warnTr.dataset.parent = parentId;
+                        warnTr.innerHTML = `<td class="wilayah" colspan="4"><i class="bi bi-info-circle me-1"></i>${String(json.error).replace(/</g, '&lt;')}</td>`;
+                        parentRow.after(warnTr);
+                        anchor = warnTr;
+                    }
+                    rows.forEach((r, di) => {
                         const tr = document.createElement('tr');
                         tr.className = 'dallap-desa';
                         tr.dataset.parent = parentId;
@@ -3524,7 +3546,7 @@ $renderYankbTable = static function (array $data): string {
                     let totCells = `<td class="wilayah" colspan="2">JUMLAH TOTAL</td>`;
                     pkbCols.forEach(rn => {
                         let s = 0;
-                        (json.rows || []).forEach(r => { const v = (r.qty && r.qty[rn]); if (v !== null && v !== undefined) s += v; });
+                        rows.forEach(r => { const v = (r.qty && r.qty[rn]); if (v !== null && v !== undefined) s += v; });
                         totCells += `<td class="n">${s.toLocaleString('id-ID')}</td>`;
                     });
                     totTr.innerHTML = totCells;

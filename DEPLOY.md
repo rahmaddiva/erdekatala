@@ -371,10 +371,12 @@ Jalankan dari Terminal cPanel:
 
 ```bash
 cd ~/ci4_core        # atau ~/public_html/ci4_core bila Cara B
-php spark bkkbn:warmup                  # KRS + YanKB + Dallap (bulan berjalan)
+php spark bkkbn:warmup                  # KRS + YanKB + Dallap kab + 1 kecamatan (rotasi) Dallap
 php spark bkkbn:warmup --only krs       # hanya KRS (cepat, ±20 dtk)
 php spark bkkbn:warmup --only yankb --bulan 11
 php spark bkkbn:warmup --only dallap --bulan 11
+php spark bkkbn:warmup --only dallap-kec --kec all   # semua 11 kecamatan (seed awal, ±1–2 mnt/kec)
+php spark bkkbn:warmup --only dallap-kec --kec 5847  # 1 kecamatan tertentu (id BKKBN / nama)
 ```
 
 - **Jadwalkan tiap 15–20 menit** (cPanel > Cron Jobs):
@@ -382,9 +384,19 @@ php spark bkkbn:warmup --only dallap --bulan 11
   */20 * * * * cd /home/USER/ci4_core && /usr/local/bin/php spark bkkbn:warmup >/dev/null 2>&1
   ```
   Sesuaikan path `php` (`which php`) dan folder project.
+- **Dallap per-kecamatan (rincian per desa, dipakai tombol ▶ di tab Dallap & PUS/KB)**:
+  tiap kecamatan = 8 laporan JasperReports (±1–2 menit), jadi mode `all` dan
+  `--only dallap-kec` tanpa `--kec` menarik **satu kecamatan bergiliran** per run
+  (state di `writable/cache/dallap_kec_rotasi.txt`). Semua 11 kecamatan segar
+  setelah ~11 putaran cron (±4 jam). Untuk seed awal sekaligus, jalankan manual
+  `--only dallap-kec --kec all` (bisa lama dan kena timeout gateway — ulangi
+  bila ada yang gagal; data yang sudah masuk cache tidak diulang).
+- **Request web tidak pernah fetch ke SIGA** (cache-only, sejak 2026-12-15).
+  Bila cache belum ada, halaman/expand menampilkan pesan untuk menjalankan
+  `bkkbn:warmup`; cache basi tetap ditampilkan dengan badge `CACHE · <tanggal>`.
 - Timeout CLI: **90 detik/laporan** untuk YanKB/Dallap — wajar bila satu putaran
-  makan 2–4 menit. Exit code non-zero = ada yang gagal; jalankan ulang, data
-  yang sudah berhasil tidak perlu diulang.
+  makan 2–4 menit (ditambah 1 kecamatan Dallap ±1–2 menit). Exit code non-zero =
+  ada yang gagal; jalankan ulang, data yang sudah berhasil tidak perlu diulang.
 - Kalau gateway benar-benar down, halaman tetap tampil memakai cache lama dan
   menampilkan badge **`CACHE · <tanggal>`** + banner "Data cache — API BKKBN
   tidak terjangkau". Ini disengaja: data tidak pernah ditampilkan sebagai

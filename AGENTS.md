@@ -383,7 +383,7 @@ POST /notifikasi/delete/:id         NotifikasiController::delete
 
 - `/` : statistik agregat kabupaten + filter `?kecamatan=slug&desa=slug`, chart, dan tree **Monitoring KRS BKKBN**
 - `/:segment` (mis. `/kurau`): halaman profil + statistik per kecamatan, filter `?desa=slug`, tabel statistik per desa
-- **KRS BKKBN**: data diambil live dari API `siga-api-gateway.bkkbn.go.id` (idProvinsi=22, idKabupaten=322, tahun di-hardcode), cache file 30 menit di `writable/cache/`, map id BKKBN per kecamatan di-hardcode di `PublicController::bkkbnKecamatanMap()`. Drill-down desa via `/public/krs-desa/:id`.
+- **KRS BKKBN**: data dicerminkan dari API `siga-api-gateway.bkkbn.go.id` (idProvinsi=22, idKabupaten=322, tahun di-hardcode) ke cache file 30 menit di `writable/cache/`; **request web hanya membaca cache** (fetch hanya lewat CLI `bkkbn:warmup`), map id BKKBN per kecamatan di-hardcode di `PublicController::bkkbnKecamatanMap()`. Drill-down desa via `/public/krs-desa/:id`.
 
 #### Struktur landing page (`app/Views/public/landingpage.php`)
 
@@ -493,7 +493,7 @@ Akun default setelah seeding:
 12. **Filter `loggedin`** mengecualikan slug kecamatan secara eksplisit (`takisung*`, `pelaihari*`, dst) — jika menambah kecamatan, tambahkan juga prefix-nya di `Filters.php`
 13. **baseURL otomatis dideteksi** dari host request di `Config\App::__construct()` — mendukung localhost ↔ produksi tanpa mengubah `.env`/`App::$baseURL`. Jangan hardcode domain di view; selalu pakai `site_url()`/`base_url()`. Skema HTTPS diambil dari `X-Forwarded-Proto` (proxy/Cloudflare) → `HTTPS` → `REQUEST_SCHEME`. Sub-folder didukung dari direktori `SCRIPT_NAME`. Deteksi dilewati (pakai nilai config) bila `app.baseURL` diset eksplisit di `.env` atau saat dijalankan dari CLI (`php spark`)
 14. **Timezone aplikasi = `Asia/Makassar` (WITA)** di `App::$appTimezone`, di-hardcode (bukan lewat `.env`). CI4 memanggil `date_default_timezone_set($appTimezone)` saat boot, jadi seluruh `date()`/`time()`/`strtotime()` di 78 titik pemakaian konsisten WITA dan tidak bergantung `date.timezone` di php.ini server. Sebelumnya `UTC` — pesan "data tersimpan per …" di landing page jadi 8 jam lebih awal dari kenyataan.
-15. **Cache BKKBN disegarkan dengan `php spark bkkbn:warmup`** — bukan cron, jalankan manual atau jadwalkan sendiri. Fetch sinkron web dibatasi timeout 8 dtk/call + budget total 10 dtk/request + circuit breaker (sekali timeout, endpoint lain langsung fallback ke cache); CLI memakai 15 dtk/call untuk KRS dan **90 dtk/call untuk laporan YanKB/Dallap** (JasperReports terukur 35–50 dtk — timeout lama 15 dtk membuat warm-up selalu gagal dan cache menua berhari-hari). Tetap jalankan warmup agar pengunjung tidak memicu fetch dingin. Cache KRS diambil on-demand saat pengguna klik ▶, jadi kecamatan yang jarang dibuka bisa menyimpan cache berbulan-bulan dan memunculkan banner "data tersimpan per …". Sejak 2026-11-25 badge toolbar tidak lagi selalu "LIVE MIRROR": data > 30 menit atau ber-error ditampilkan sebagai `CACHE · <tanggal>` dan toolbar menulis "cache per …" (berlaku KRS, YanKB, Dallap, PUS & KB). Opsi: `--only krs|yankb|dallap|all`, `--bulan 1..12`, `--tahun YYYY`. Exit code non-zero bila ada yang gagal.
+15. **Cache BKKBN disegarkan dengan `php spark bkkbn:warmup`** — bukan cron, jalankan manual atau jadwalkan sendiri (disarankan tiap 15–20 menit di produksi). **Sejak 2026-12-15 request web CACHE-ONLY**: landing page, halaman kecamatan, dan endpoint API BKKBN hanya membaca file cache di `writable/cache/` (termasuk cache basi, dengan pesan "cache belum disegarkan") dan **tidak pernah memanggil gateway SIGA secara sinkron** — sebelumnya cache dingin membuat landing page menunggu 10–23 dtk (terukur 23,2 dtk). Fetch hanya boleh terjadi di CLI lewat `bolehFetchLangsung()` (dicek di setiap `fetch*Internal` + `httpGet()` sebagai lapis pertahanan kedua). CLI memakai 15 dtk/call untuk KRS dan **90 dtk/call untuk laporan YanKB/Dallap** (JasperReports terukur 35–50 dtk). `httpGet()` tidak lagi fallback ke `file_get_contents` setelah curl gagal (dulu timeout dobel ~16 dtk); fallback stream hanya bila ekstensi curl tidak ada. Refresh CLI memakai `flock` per file cache (single-flight) + tulis cache atomik (tmp + rename). Cache KRS per-kecamatan diambil saat warmup; **Dallap per-kecamatan** (rincian per desa untuk AJAX `getDallapDesa`, dipakai tombol ▶ tab Dallap & PUS/KB) di-warmup bergiliran: mode `all` dan `--only dallap-kec` tanpa `--kec` menarik 1 kecamatan per run (state `writable/cache/dallap_kec_rotasi.txt`), `--kec <id|nama|all>` untuk target tertentu (semua 11 = seed awal, ±1–2 mnt/kecamatan). Bila cache belum ada, halaman/expand menampilkan pesan agar menjalankan `bkkbn:warmup`; cache basi tetap dirender (expand Dallap/PUS-KB menampilkan rows + baris peringatan, bukan gagal total) dan error identik dari semua laporan digabung sekali. Sejak 2026-11-25 badge toolbar tidak lagi selalu "LIVE MIRROR": data > 30 menit atau ber-error ditampilkan sebagai `CACHE · <tanggal>` dan toolbar menulis "cache per …" (berlaku KRS, YanKB, Dallap, PUS & KB). Opsi: `--only krs|yankb|dallap|dallap-kec|all`, `--bulan 1..12`, `--tahun YYYY`, `--kec <id|nama|all>`. Exit code non-zero bila ada yang gagal.
 16. **Parser opsi CLI CodeIgniter hanya mendukung `--nama nilai` (spasi)**; bentuk `--nama=nilai` ditelan diam-diam. Command `bkkbn:warmup` menangani keduanya lewat helper `opsi()`, tapi command baru sebaiknya ikut menangani ini atau pakai sintaks spasi di dokumentasinya.
 17. **`php spark dukcapil:import`** — impor snapshot Dukcapil dari workbook Excel ke `profil_dukcapil`. **Default = DRY-RUN**: tanpa `--commit` tidak ada baris yang ditulis, hanya laporan rencana (periode lama yang akan dihapus + 135 baris periode target yang akan disisipkan). Opsi: `--file <path>` (default `ROOTPATH . 'DATA KEPENDUDUKAN KAB TALA SM I 2026.xlsx'`), `--tahun <YYYY>` (default 2026), `--semester <1|2>` (default 1), `--commit`. Sintaks resminya **spasi** (`--tahun 2026`) mengikuti batasan parser opsi CI4 di butir #16, meski helper `opsi()` di command juga menerima `--nama=nilai`. Bersifat **REPLACE**, bukan append: saat `--commit`, periode lama dihapus dulu dengan `DELETE FROM` (bukan `TRUNCATE` — di MySQL itu DDL ber-implicit commit, tidak bisa di-rollback) lalu disisipkan 135 baris periode target, semuanya dalam satu transaksi; keadaan akhir = hanya ada satu periode. Command menjalankan hard-assert V1–V7 (total jiwa 378.190, KK 132.030, join 135/135 desa) dan **membatalkan tanpa menulis** bila ada yang gagal, lalu verifikasi pasca-commit (COUNT=135, hanya periode target). Rencana & asumsi A1–A8: `docs/superpowers/plans/2026-10-09-import-dukcapil-sm1-2026.md`. **Atribusi sumber data RESMI** yang dipakai aplikasi (baku — jangan ubah ejaannya, termasuk tanda bintang di depan): `* Sumber data adalah Data Konsolidasi Bersih (DKB) Semester I Tahun 2026`. Sumber kebenarannya SATU helper: `DukcapilImport::labelSumber(int $semester, int $tahun)` (`public static`) — dipakai command pada ringkasan dry-run **dan** ringkasan pasca-commit (blok `SUMBER DATA RESMI`); semester ditulis **angka Romawi** dan tahun mengikuti opsi `--semester`/`--tahun`, sedangkan kata-katanya tetap persis. Pakai helper ini, bukan teks hardcode baru, di mana pun label perlu ditampilkan. Catatan workbook: label di atas ada di **7 sheet**; sheet `KEPEMILIKAN DOK` terlabel **"DKB pertanggal 30092026"** (beda potongan — dasar asumsi A5).
 18. **`profil_dukcapil` praktis snapshot SATU periode** — sejak 2026-10-09 `ProfilDukcapilModel::getAggregatedStats()` menjumlahkan **1 baris terbaru per desa** (bukan semua baris), jadi periode ganda tidak lagi double-count. Meski begitu tetap **jangan menambah periode baru tanpa menghapus yang lama** (label semester/tahun di note-strip masih diambil dari `orderBy('tahun DESC, semester DESC')->first()`), dan **jangan re-seed di lingkungan produksi**: `php spark db:seed DatabaseSeeder` memanggil `ProfilDukcapilSeeder` yang melakukan `truncate()` pada `profil_dukcapil` → MENGHAPUS data resm…
@@ -509,6 +509,8 @@ Akun default setelah seeding:
 21. **`vendor/bin/phpunit` RUSAK di Laragon ini** — jalankan `php vendor/phpunit/phpunit/phpunit tests/unit`. Grup DB test = `tests` (SQLite `:memory:`, prefix `db_`), jadi SQL mentah di model/perintah WAJIB memakai prefix tabel (`$this->db->prefixTable()` / `protectIdentifiers`), bukan nama tabel hardcode.
 22. **Hardening keamanan (2026-11-20)** — docroot produksi WAJIB `public/`; root `.htaccess` memblokir `.env`/`.git`/`app`/`vendor`/`writable`/`docs`/`scratch`/`tests`/`build` dan file `md|sql|zip|xlsx|xls|csv|log|bak`. Filter laporan `bulan`/`tahun` wajib di-cast int sebelum masuk JOIN. `RoleController` hanya untuk role sistem `admin_dinas`; aktor non-`admin_dinas` hanya boleh mengelola akun scope desa dan hanya boleh memberi role scope desa. Logout hanya `POST` + CSRF. Cookie remember-me memakai `Secure` hanya saat HTTPS (CI4 menolak cookie Secure di HTTP).
 23. **Dependency & upload (2026-11-20)** — versi terpasang: CodeIgniter **4.7.6**, dompdf **3.1.6**, PhpSpreadsheet **5.11.0** (`composer audit` bersih). `composer update` 4.7 membutuhkan properti config baru; yang sudah ditambahkan: `Format::$jsonEncodeDepth`, `Hostnames`, `Paths::$envDirectory`, `Cache::$cacheStatusCodes`, `View::$appOverridesFolder`, `Routing::$useControllerAttributes`, dll. Upload foto **wajib** lewat `App\Libraries\SafeImageUpload` (validasi finfo + `getimagesize`, nama acak, ekstensi dari MIME), bukan `ext_in` saja; folder `public/assets/uploads/kecamatan/` punya `.htaccess` yang menolak PHP/PHTML/PHAR. Jangan gunakan `getRandomName()` untuk file upload publik.
+24. **Anomali A3 status kawin (diperbaiki 2026-12-15)** — konstanta `RASIO_KAWIN` dkk di `DukcapilMapping` DULU rasio jiwa/KK (total 2,869) → Σ status kawin ≈ 2,87 × KK → warning A3 di 100% desa. Kini dinormalisasi ke total 1,0 (0,4438 kawin · 0,4864 belum kawin · 0,0233 cerai hidup · 0,0465 cerai mati) + koreksi pembulatan → Σ status kawin == kk_total persis. `jml_pus`/`kb_aktif` ikut turun (turunan kk_kawin). Data dev sudah di-UPDATE langsung (135 `profil_dukcapil` + re-seed `laporan_agregat`) karena `dukcapil:import` OOM di mesin ini. Lihat `docs/superpowers/specs/2026-12-15-fix-anomali-a3-status-kawin.md`. Sisa: array `mar` di `LaporanAgregatSeeder::getKecamatanData()` (jalur fallback seed kosong) masih angka lama.
+25. **Paket cetak per desa (2026-12-15)** — `docs/analisis/takisung/cetak-per-desa/` berisi 12 ZIP (1 desa = 1 ZIP: `Desa_XX_<Nama>.png` + `.pdf` 1 halaman + `data_desa.csv` + `README.md`) + `00_Kecamatan_Takisung.zip` + `README.md` indeks + `MANIFEST.tsv` (sha256). Sumber `cetak/` + `Paket_Cetak_Takisung_2026-11-24.zip` sudah dihapus (tersimpan semua di ZIP). Spec: `docs/superpowers/specs/2026-12-15-cetak-per-desa-takisung.md`. Lembar = cetakan 24 Nov (pra-fix A3) → `jml_pus`/`kb_aktif` di PNG/PDF/data_desa.csv masih nilai lama; nilai pasca-fix dicantumkan di README tiap desa. PDF sudah di-rebuild lossless (Flate) dari PNG 300 DPI = pixel-identik (bukan JPEG DCT); skrip `scratch/cetak-per-desa/rebuild_lossless_pdf.py`. LAMPIRAN chart tetap DCT.
 
 ---
 
@@ -596,3 +598,80 @@ POST /apikeys/delete/:id             Admin: hapus key permanen
 - Halaman `/api/docs`, `/api/guide`, dan `/api/register` tidak perlu auth apapun
 - Key di-generate dengan `bin2hex(random_bytes(32))` -- 64 karakter hex; yang disimpan di kolom `api_keys.api_key` adalah **hash SHA-256**-nya (plaintext tidak bisa dibaca ulang dari DB)
 - Rate limit harian memakai file counter atomic (`writable/cache/api_rl_<md5hash>_<YYYYMMDD>.txt` + `flock`) di `ApiKeyModel::validateKey()` — reset harian otomatis dari nama file berbasis tanggal (bukan kolom `requests_today`)
+
+---
+
+## Chart per Subjudul 1414×1000 — Resep Global (semua kecamatan/desa/sumber)
+
+Berlaku untuk **kecamatan atau desa mana pun** dan sumber data apa pun
+(DB Erdekatala, docx/xlsx/csv dari kelurahan, dll). Bila user punya data baru
+dan minta "buatkan chart seperti sebelumnya", ikuti resep ini tanpa perlu
+dijelaskan ulang formatnya. Contoh terapan: Takisung (Batilai, Pagatan Besar,
+Telaga Langsat) dan Sumber Mulia/Pelaihari — file chart-nya sengaja dihapus
+atas permintaan (2026-12-15); builder + data mentahnya tetap di `scratch/`
+sehingga bisa dibuat ulang kapan saja.
+
+### Alur kerja (selalu urut ini)
+
+1. **Baca sumbernya dulu.** DB: `profil_dukcapil`/`laporan_agregat` (agregasi
+   wajib ikut aturan #20 AGENTS.md). File: ekstrak semua tabel/teksnya
+   (docx via `python-docx`, xlsx via openpyxl) ke `scratch/<slug-wilayah>/`.
+2. **Analisis & hitung ulang.** Jumlahkan ulang semua tabel; cross-check
+   antar-tabel (total per RT vs total jiwa, peserta vs sasaran, dsb).
+   Tulis `ANALISIS.md` di folder output: yang konsisten + inkonsistensi
+   (selisih angka persis). Jangan fabrikasi atau "memperbaiki" angka diam-diam.
+3. **Petakan subjudul → data yang benar-benar ada.** Hanya topik berdata yang
+   dibuat chart; topik tanpa data **tidak dibuatkan file** (bukan placeholder),
+   tapi tetap dilaporkan di ANALISIS.md/chat. Field formula/turunan diberi
+   label ESTIMASI/PARSIAL di gambar; anomali sumber diberi peringatan di gambar.
+4. **Bangun chart** dengan spesifikasi di bawah, **verifikasi**, lalu zip.
+
+### Spesifikasi gambar (jangan berubah antar-desa)
+
+- **Satu file = satu subjudul/topik**, PNG persis **1414×1000 px**
+  (matplotlib `figsize=(14.14, 10)` @ `dpi=100`, **jangan** `bbox_inches='tight'`).
+- **Judul gambar = nama topiknya saja** — tanpa awalan "Topik N" di teks gambar.
+  Awalan `TopikNN_` hanya di **nama file** (agar urut): `TopikNN_<Slug>.png`.
+- **Logo header center**: `logoheader.png` di root repo (3603×598, aspek 6.03),
+  axes `[0.5-lw/2, 0.995-lh, lw, lh]`, `lw=0.36`, `lh=(lw*14.14/6.03)/10 ≈ 0.0845`,
+  `ax.imshow(LOGO); ax.set_aspect("auto")`.
+- Judul topik di bawah logo (`y≈0.885`, fontsize 25 bold `#1b3a5f`);
+  subtitle satu baris (`y≈0.832`: `<Desa> · <Kecamatan> · <sumber/sub>` — **wajib pendek**,
+  ±<100 karakter, subtitle panjang terpotong tepi kanan; kode wilayah hanya bila
+  sumber/DB menyediakannya, jangan dikarang); footnote sumber di `y≈0.028`.
+- Palet: `#1b3a5f #2980b9 #e67e22 #1f8a70` + turunan. Semua batang berlabel nilai
+  (format ribuan Indonesia), grid tipis, tanpa tabel di gambar.
+- Pemilihan grafik per bentuk data: bar vertikal = sedikit kategori/total;
+  bar horizontal = banyak kategori; **grouped** = 2 seri (L vs P, punya vs ikut,
+  sekolah vs putus); **stacked** = komposisi per RT/dusun; **piramida dua sisi**
+  = umur × JK; **donut** = punya vs belum (biner). Urutan kategori mengikuti
+  dokumen sumber kecuali bila urutan lain jelas lebih terbaca.
+- Untuk data per RT dari dokumen kelurahan: normalkan penamaan RT
+  (“RT 010” → “RT 10”) dan sebutkan di ANALISIS.md bila sumber tidak konsisten.
+
+### Output (folder per wilayah, bukan per format)
+
+```
+docs/analisis/<slug-wilayah>/
+├── ANALISIS.md
+└── chart-1414x1000/
+    ├── Desa_<Nama>/TopikNN_*.png        (1 file per subjudul berdata)
+    ├── RDK_<Nama>_chart-1414x1000.zip   (per desa; folder Desa_<Nama>/ di dalam zip)
+    ├── MANIFEST.tsv                     (desa, kode bila ada, zip_bytes, sha256, files)
+    └── README.md
+```
+
+Builder disimpan di `scratch/<slug-wilayah>/build_charts.py` (suite Takisung:
+`scratch/rdk-per-desa/build_charts_1414.py`; acuan pola `fig_title`/`barh`/`grouped`/
+`stacked`/`donut` ada di sana maupun di `scratch/sumber-mulia/build_charts.py` —
+salin pola itu, ganti loader datanya). Poster A3 2-halaman adalah format lama
+(`scratch/rdk-per-desa/build_poster.py`), jangan dipakai untuk permintaan baru.
+
+### Verifikasi wajib sesudah build (sebelum lapor selesai)
+
+- Semua PNG: `Image.size == (1414, 1000)` (skrip cek massal, bukan sampling).
+- Setiap zip: `zipfile.testzip()` bersih dan jumlah entri = jumlah file topik berdata.
+- Cek visual ≥2 chart: subtitle tidak terpotong, judul tidak tertimpa logo,
+  label tidak tumpang-tindih, catatan ESTIMASI/PARSIAL/peringatan terbaca.
+- Laporkan ke user: daftar topik dibuat vs sengaja dilewati (tanpa data),
+  inkonsistensi sumber, dan hasil verifikasi di atas — angka nyata, bukan klaim.

@@ -17,14 +17,22 @@ namespace App\Controllers;
 trait BkkbnMirror
 {
     /**
-     * Circuit breaker per request: sekali koneksi/timeout gagal, fetch
-     * berikutnya di request yang sama langsung fallback ke cache.
-     * Halaman publik tidak boleh menunggu 11 endpoint eksternal berurutan.
+     * Apakah request boleh memanggil gateway BKKBN secara langsung?
+     *
+     * Hanya CLI (`php spark bkkbn:warmup`) yang boleh fetch sinkron. Request
+     * web (landing page, halaman kecamatan, API) SELALU cache-only: membaca
+     * file cache di writable/cache/ — termasuk cache basi — sehingga TTFB
+     * tidak pernah menunggu gateway BKKBN. Sebelum perbaikan 2026-12-15,
+     * cache dingin membuat landing page menunggu 10–23 dtk (terukur 23,2 dtk).
+     *
+     * Sengaja private seperti method trait lainnya (lihat AGENTS.md #19);
+     * unit test mensimulasikan mode web dengan mendefinisikan method bernama
+     * sama di class double (method class meng-override method trait).
      */
-    private static bool $httpDown = false;
-
-    /** Total waktu fetch eksternal per request web (detik). CLI tidak dibatasi. */
-    private const HTTP_WEB_BUDGET = 10;
+    private function bolehFetchLangsung(): bool
+    {
+        return PHP_SAPI === 'cli';
+    }
 
     /**
      * Timeout per panggilan CLI untuk laporan JasperReports BKKBN (YanKB & Dallap).
@@ -34,13 +42,11 @@ trait BkkbnMirror
     private const HTTP_REPORT_TIMEOUT_CLI = 90;
 
     /**
-     * Timeout laporan YanKB/Dallap untuk request web. Sengaja tetap pendek:
-     * pengunjung tidak boleh menunggu 35–50 dtk. Halaman publik memakai cache
-     * yang dihangatkan `php spark bkkbn:warmup` (jadwalkan tiap 15–20 menit).
+     * Timeout laporan YanKB/Dallap untuk request web. Dipertahankan untuk
+     * kompatibilitas kontrak lama, tetapi jalur web kini cache-only sehingga
+     * nilai ini tidak lagi dipakai untuk fetch sinkron.
      */
     private const HTTP_REPORT_TIMEOUT_WEB = 8;
-
-    private static float $httpBudgetStart = 0.0;
 
     /**
      * Timeout laporan YanKB/Dallap: CLI 90 dtk, web 8 dtk.
@@ -56,6 +62,92 @@ trait BkkbnMirror
         $ts = is_file($cacheFile) ? (int) filemtime($cacheFile) : time();
 
         return date('d M Y, H:i', $ts);
+    }
+
+    /** True bila file cache ada dan umurnya masih di bawah TTL. */
+    private function cacheSegar(string $cacheFile, int $ttl): bool
+    {
+        clearstatcache(true, $cacheFile);
+
+        return is_file($cacheFile) && (time() - (int) filemtime($cacheFile)) < $ttl;
+    }
+
+    /** Baca payload JSON cache KRS; null bila file tidak ada / rusak. */
+    private function bacaCacheKrs(string $cacheFile): ?array
+    {
+        if (!is_file($cacheFile)) {
+            return null;
+        }
+        $cached = json_decode((string) @file_get_contents($cacheFile), true);
+
+        return (is_array($cached) && isset($cached['rows'])) ? $cached : null;
+    }
+
+    /** Baca isi cache HTML; null bila file tidak ada / kosong. */
+    private function bacaCacheHtml(string $cacheFile): ?string
+    {
+        if (!is_file($cacheFile)) {
+            return null;
+        }
+        $cached = @file_get_contents($cacheFile);
+
+        return ($cached !== false && $cached !== '') ? $cached : null;
+    }
+
+    /**
+     * Kunci single-flight per file cache (flock). Mencegah dua proses CLI
+     * (mis. cron + warmup manual) menarik laporan yang sama bersamaan.
+     * Mengembalikan resource lock, atau null bila lock tidak bisa dibuat
+     * (pemanggil tetap lanjut tanpa lock).
+     */
+    private function kunciRefresh(string $cacheFile)
+    {
+        $lockFile = $cacheFile . '.lock';
+        if (!is_dir(dirname($lockFile))) {
+            @mkdir(dirname($lockFile), 0755, true);
+        }
+        $fp = @fopen($lockFile, 'c');
+        if (!$fp) {
+            return null;
+        }
+        if (!@flock($fp, LOCK_EX)) {
+            @fclose($fp);
+            return null;
+        }
+
+        return $fp;
+    }
+
+    /** Lepas kunci refresh (aman dipanggil dengan null). */
+    private function lepasKunci($fp): void
+    {
+        if (is_resource($fp)) {
+            @flock($fp, LOCK_UN);
+            @fclose($fp);
+        }
+    }
+
+    /**
+     * Tulis file cache secara atomik (tmp + rename) agar pembaca web tidak
+     * pernah melihat file setengah jadi saat CLI sedang menyegarkan cache.
+     */
+    private function tulisCacheAtomik(string $cacheFile, string $isi): void
+    {
+        $dir = dirname($cacheFile);
+        if (!is_dir($dir)) {
+            @mkdir($dir, 0755, true);
+        }
+        $tmp = $cacheFile . '.tmp.' . getmypid() . '.' . bin2hex(random_bytes(4));
+        if (@file_put_contents($tmp, $isi) === false) {
+            return;
+        }
+        if (!@rename($tmp, $cacheFile)) {
+            // Windows: rename bisa gagal bila tujuan sudah ada.
+            @unlink($cacheFile);
+            if (!@rename($tmp, $cacheFile)) {
+                @unlink($tmp);
+            }
+        }
     }
 
     /** // ponytail: hardcoded BKKBN ids, ganti DB column jika berubah */
@@ -95,72 +187,83 @@ trait BkkbnMirror
         $cacheFile = WRITEPATH . 'cache/krs_monitoring_' . $cacheKey . '.json';
         $ttl = 1800; // 30 menit
 
-        if (is_file($cacheFile) && (time() - filemtime($cacheFile)) < $ttl) {
-            $cached = json_decode(file_get_contents($cacheFile), true);
-            if (is_array($cached) && isset($cached['rows'])) {
+        $cached = $this->bacaCacheKrs($cacheFile);
+        if ($cached !== null && $this->cacheSegar($cacheFile, $ttl)) {
+            return $cached;
+        }
+
+        // Mode web: cache-only — tidak pernah menunggu gateway BKKBN.
+        if (!$this->bolehFetchLangsung()) {
+            if ($cached !== null) {
+                $asOf = strtotime((string) ($cached['updated_at'] ?? '')) ?: (int) filemtime($cacheFile);
+                $cached['error'] = 'Menampilkan data tersimpan per ' . date('d M Y, H:i', $asOf)
+                    . ' — cache belum disegarkan (jalankan bkkbn:warmup).';
                 return $cached;
             }
+            return ['rows' => [], 'updated_at' => null, 'error' => 'Data KRS belum ada di cache — jalankan bkkbn:warmup.'];
         }
 
-        $url = 'https://siga-api-gateway.bkkbn.go.id/modul-stunting-sigabaru/siga/stunting/getMonitoringKrs'
-            . '?tahun=' . $tahun . '&periode=2&idProvinsi=22&idKabupaten=322';
-        if ($idKecamatanBkkbn) {
-            $url .= '&idKecamatan=' . $idKecamatanBkkbn;
-        }
-
-        // Throttle retry saat API down: skip fetch sinkron bila baru gagal < 10 menit lalu.
-        $attemptFile = WRITEPATH . 'cache/krs_attempt_' . $cacheKey . '.txt';
-        $throttled   = is_file($attemptFile) && (time() - filemtime($attemptFile)) < 600;
-        $raw         = $throttled ? null : $this->httpGet($url);
-        if ($raw === null) {
-            if (!$throttled) {
-                @touch($attemptFile);
-                log_message('warning', 'KRS BKKBN tidak terjangkau: {url}', ['url' => $url]);
+        $lock = $this->kunciRefresh($cacheFile);
+        try {
+            // Double-check setelah dapat lock: proses lain mungkin baru menyegarkan cache.
+            $cached = $this->bacaCacheKrs($cacheFile);
+            if ($cached !== null && $this->cacheSegar($cacheFile, $ttl)) {
+                return $cached;
             }
-            if (is_file($cacheFile)) {
-                $cached = json_decode(file_get_contents($cacheFile), true);
-                if (is_array($cached) && isset($cached['rows'])) {
-                    $asOf = strtotime((string) ($cached['updated_at'] ?? '')) ?: filemtime($cacheFile);
+
+            $url = 'https://siga-api-gateway.bkkbn.go.id/modul-stunting-sigabaru/siga/stunting/getMonitoringKrs'
+                . '?tahun=' . $tahun . '&periode=2&idProvinsi=22&idKabupaten=322';
+            if ($idKecamatanBkkbn) {
+                $url .= '&idKecamatan=' . $idKecamatanBkkbn;
+            }
+
+            // Throttle retry saat API down: skip fetch sinkron bila baru gagal < 10 menit lalu.
+            $attemptFile = WRITEPATH . 'cache/krs_attempt_' . $cacheKey . '.txt';
+            $throttled   = is_file($attemptFile) && (time() - filemtime($attemptFile)) < 600;
+            $raw         = $throttled ? null : $this->httpGet($url);
+            if ($raw === null) {
+                if (!$throttled) {
+                    @touch($attemptFile);
+                    log_message('warning', 'KRS BKKBN tidak terjangkau: {url}', ['url' => $url]);
+                }
+                if ($cached !== null) {
+                    $asOf = strtotime((string) ($cached['updated_at'] ?? '')) ?: (int) filemtime($cacheFile);
                     $cached['error'] = 'Menampilkan data tersimpan per ' . date('d M Y, H:i', $asOf)
                         . ' — sumber data BKKBN sementara tidak terjangkau.';
                     return $cached;
                 }
+                return ['rows' => [], 'updated_at' => null, 'error' => 'Gagal mengambil data KRS dari BKKBN.'];
             }
-            return ['rows' => [], 'updated_at' => null, 'error' => 'Gagal mengambil data KRS dari BKKBN.'];
-        }
 
-        $json = json_decode($raw, true);
-        $rows = $json['data'] ?? [];
-        if (!is_array($rows)) {
-            $rows = [];
-        }
+            $json = json_decode($raw, true);
+            $rows = $json['data'] ?? [];
+            if (!is_array($rows)) {
+                $rows = [];
+            }
 
-        // Jangan timpa cache bagus dengan respons kosong.
-        if ($rows === []) {
-            @touch($attemptFile);
-            if (is_file($cacheFile)) {
-                $cached = json_decode(file_get_contents($cacheFile), true);
-                if (is_array($cached) && !empty($cached['rows'])) {
+            // Jangan timpa cache bagus dengan respons kosong.
+            if ($rows === []) {
+                @touch($attemptFile);
+                if ($cached !== null && !empty($cached['rows'])) {
                     $cached['error'] = 'Data BKKBN terbaru kosong — menampilkan data tersimpan.';
                     return $cached;
                 }
+                return ['rows' => [], 'updated_at' => null, 'error' => 'Data KRS dari BKKBN kosong.'];
             }
-            return ['rows' => [], 'updated_at' => null, 'error' => 'Data KRS dari BKKBN kosong.'];
+
+            $payload = [
+                'rows'       => $rows,
+                'updated_at' => date('Y-m-d H:i:s'),
+                'error'      => null,
+            ];
+
+            $this->tulisCacheAtomik($cacheFile, json_encode($payload));
+            @unlink($attemptFile); // sukses: retry berikutnya langsung fetch
+
+            return $payload;
+        } finally {
+            $this->lepasKunci($lock);
         }
-
-        $payload = [
-            'rows'       => $rows,
-            'updated_at' => date('Y-m-d H:i:s'),
-            'error'      => null,
-        ];
-
-        if (!is_dir(dirname($cacheFile))) {
-            @mkdir(dirname($cacheFile), 0755, true);
-        }
-        @file_put_contents($cacheFile, json_encode($payload));
-        @unlink($attemptFile); // sukses: retry berikutnya langsung fetch
-
-        return $payload;
     }
 
 
@@ -176,58 +279,69 @@ trait BkkbnMirror
         $cacheFile = WRITEPATH . 'cache/yankb_' . $cacheKey . '.html';
         $ttl = 1800; // 30 menit
 
-        if (is_file($cacheFile) && (time() - filemtime($cacheFile)) < $ttl) {
-            $cached = file_get_contents($cacheFile);
-            if ($cached !== false && $cached !== '') {
-                return ['html' => $cached, 'updated_at' => date('Y-m-d H:i:s', filemtime($cacheFile)), 'error' => null];
-            }
+        $cachedHtml = $this->bacaCacheHtml($cacheFile);
+        if ($cachedHtml !== null && $this->cacheSegar($cacheFile, $ttl)) {
+            return ['html' => $cachedHtml, 'updated_at' => date('Y-m-d H:i:s', filemtime($cacheFile)), 'error' => null];
         }
 
-        $attemptFile = WRITEPATH . 'cache/yankb_attempt_' . $cacheKey . '.txt';
-        $throttled   = is_file($attemptFile) && (time() - filemtime($attemptFile)) < 600;
-        if ($throttled) {
-            if (is_file($cacheFile)) {
-                $cached = file_get_contents($cacheFile);
-                if ($cached !== false && $cached !== '') {
-                    return ['html' => $cached, 'updated_at' => date('Y-m-d H:i:s', filemtime($cacheFile)),
+        // Mode web: cache-only — tidak pernah menunggu gateway BKKBN.
+        if (!$this->bolehFetchLangsung()) {
+            if ($cachedHtml !== null) {
+                return ['html' => $cachedHtml, 'updated_at' => date('Y-m-d H:i:s', filemtime($cacheFile)),
+                    'error' => 'Data cache — menampilkan data tersimpan per ' . $this->cacheTimestamp($cacheFile)
+                        . ' (cache belum disegarkan).'];
+            }
+            return ['html' => '', 'updated_at' => null,
+                'error' => 'Data YanKB belum ada di cache — jalankan bkkbn:warmup.'];
+        }
+
+        $lock = $this->kunciRefresh($cacheFile);
+        try {
+            // Double-check setelah dapat lock: proses lain mungkin baru menyegarkan cache.
+            $cachedHtml = $this->bacaCacheHtml($cacheFile);
+            if ($cachedHtml !== null && $this->cacheSegar($cacheFile, $ttl)) {
+                return ['html' => $cachedHtml, 'updated_at' => date('Y-m-d H:i:s', filemtime($cacheFile)), 'error' => null];
+            }
+
+            $attemptFile = WRITEPATH . 'cache/yankb_attempt_' . $cacheKey . '.txt';
+            $throttled   = is_file($attemptFile) && (time() - filemtime($attemptFile)) < 600;
+            if ($throttled) {
+                if ($cachedHtml !== null) {
+                    return ['html' => $cachedHtml, 'updated_at' => date('Y-m-d H:i:s', filemtime($cacheFile)),
                         'error' => 'Data cache — API BKKBN tidak terjangkau. Menampilkan data tersimpan per ' . $this->cacheTimestamp($cacheFile) . '.'];
                 }
+                return ['html' => '', 'updated_at' => null, 'error' => 'API BKKBN tidak terjangkau — coba lagi beberapa menit lagi.'];
             }
-            return ['html' => '', 'updated_at' => null, 'error' => 'API BKKBN tidak terjangkau — coba lagi beberapa menit lagi.'];
-        }
 
-        $filter = json_encode([
-            'tahun'          => (string) $tahun,
-            'bulan'          => $bulan,
-            'provinsiId'     => '22',
-            'kabupatenId'    => '322',
-            'reportName'     => $reportName,
-            'reportType'     => 'html',
-            'reportCategory' => 'YanKB-Bulanan-Kec',
-        ]);
-        $url = 'https://siga-api-gateway.bkkbn.go.id/report-siga-yankb-ocp/viewReport'
-            . '?filterPencarian=' . urlencode($filter);
+            $filter = json_encode([
+                'tahun'          => (string) $tahun,
+                'bulan'          => $bulan,
+                'provinsiId'     => '22',
+                'kabupatenId'    => '322',
+                'reportName'     => $reportName,
+                'reportType'     => 'html',
+                'reportCategory' => 'YanKB-Bulanan-Kec',
+            ]);
+            $url = 'https://siga-api-gateway.bkkbn.go.id/report-siga-yankb-ocp/viewReport'
+                . '?filterPencarian=' . urlencode($filter);
 
-        $raw = $this->httpGet($url, $this->laporanTimeout());
-        if ($raw === null || trim($raw) === '') {
-            @touch($attemptFile);
-            if (is_file($cacheFile)) {
-                $cached = file_get_contents($cacheFile);
-                if ($cached !== false && $cached !== '') {
-                    return ['html' => $cached, 'updated_at' => date('Y-m-d H:i:s', filemtime($cacheFile)),
+            $raw = $this->httpGet($url, $this->laporanTimeout());
+            if ($raw === null || trim($raw) === '') {
+                @touch($attemptFile);
+                if ($cachedHtml !== null) {
+                    return ['html' => $cachedHtml, 'updated_at' => date('Y-m-d H:i:s', filemtime($cacheFile)),
                         'error' => 'Data cache — API BKKBN tidak terjangkau. Menampilkan data tersimpan per ' . $this->cacheTimestamp($cacheFile) . '.'];
                 }
+                return ['html' => '', 'updated_at' => null, 'error' => 'Gagal mengambil data Cakupan Laporan Tempat Pelayanan KB dari BKKBN.'];
             }
-            return ['html' => '', 'updated_at' => null, 'error' => 'Gagal mengambil data Cakupan Laporan Tempat Pelayanan KB dari BKKBN.'];
-        }
-        @unlink($attemptFile);
+            @unlink($attemptFile);
 
-        if (!is_dir(dirname($cacheFile))) {
-            @mkdir(dirname($cacheFile), 0755, true);
-        }
-        @file_put_contents($cacheFile, $raw);
+            $this->tulisCacheAtomik($cacheFile, $raw);
 
-        return ['html' => $raw, 'updated_at' => date('Y-m-d H:i:s'), 'error' => null];
+            return ['html' => $raw, 'updated_at' => date('Y-m-d H:i:s'), 'error' => null];
+        } finally {
+            $this->lepasKunci($lock);
+        }
     }
 
 
@@ -267,7 +381,7 @@ trait BkkbnMirror
                 $updated = $r['updated_at'];
             }
             if ($r['error'] !== null) {
-                $errors[] = $def['label'] . ': ' . $r['error'];
+                $errors[$def['label']] = $r['error'];
             }
             $parsed = $this->parseDallapRows($r['html'] ?? '', (int) $def['qtyCol'], $idKecamatanBkkbn !== null ? 'desa' : 'kec');
             foreach ($parsed['rows'] as $nama => $p) {
@@ -288,11 +402,27 @@ trait BkkbnMirror
         }
         usort($rows, fn($a, $b) => ((int) ($a['kode'] ?? 99)) <=> ((int) ($b['kode'] ?? 99)));
 
+        // Rangkum error: bila SEMUA laporan gagal dengan pesan identik (mis. cache
+        // basi / belum ada di cache), tampilkan sekali saja — bukan diulang 8×.
+        $errorText = null;
+        if ($errors) {
+            $unique = array_values(array_unique($errors));
+            if (count($unique) === 1) {
+                $errorText = $unique[0];
+            } else {
+                $parts = [];
+                foreach ($errors as $label => $msg) {
+                    $parts[] = $label . ': ' . $msg;
+                }
+                $errorText = implode(' ', $parts);
+            }
+        }
+
         return [
             'defs'        => $defs,
             'rows'        => $rows,
             'updated_at'  => $updated,
-            'error'       => $errors ? implode(' ', $errors) : null,
+            'error'       => $errorText,
             'nama_kecamatan' => $namaKecamatan,
         ];
     }
@@ -306,57 +436,66 @@ trait BkkbnMirror
         $cacheFile = WRITEPATH . 'cache/dallap_' . $reportName . '_' . $tahun . $suffix . '.html';
         $ttl = 1800; // 30 menit
 
-        if (is_file($cacheFile) && (time() - filemtime($cacheFile)) < $ttl) {
-            $cached = file_get_contents($cacheFile);
-            if ($cached !== false && $cached !== '') {
-                return ['html' => $cached, 'updated_at' => date('Y-m-d H:i:s', filemtime($cacheFile)), 'error' => null];
-            }
+        $cachedHtml = $this->bacaCacheHtml($cacheFile);
+        if ($cachedHtml !== null && $this->cacheSegar($cacheFile, $ttl)) {
+            return ['html' => $cachedHtml, 'updated_at' => date('Y-m-d H:i:s', filemtime($cacheFile)), 'error' => null];
         }
 
-        $attemptFile = WRITEPATH . 'cache/dallap_attempt_' . $tahun . $suffix . '.txt';
-        $throttled   = is_file($attemptFile) && (time() - filemtime($attemptFile)) < 600;
-        if ($throttled) {
-            if (is_file($cacheFile)) {
-                $cached = file_get_contents($cacheFile);
-                if ($cached !== false && $cached !== '') {
-                    return ['html' => $cached, 'updated_at' => date('Y-m-d H:i:s', filemtime($cacheFile)),
+        // Mode web: cache-only — tidak pernah menunggu gateway BKKBN.
+        if (!$this->bolehFetchLangsung()) {
+            if ($cachedHtml !== null) {
+                return ['html' => $cachedHtml, 'updated_at' => date('Y-m-d H:i:s', filemtime($cacheFile)),
+                    'error' => 'cache belum disegarkan — jalankan bkkbn:warmup'];
+            }
+            return ['html' => '', 'updated_at' => null, 'error' => 'belum ada di cache — jalankan bkkbn:warmup'];
+        }
+
+        $lock = $this->kunciRefresh($cacheFile);
+        try {
+            // Double-check setelah dapat lock: proses lain mungkin baru menyegarkan cache.
+            $cachedHtml = $this->bacaCacheHtml($cacheFile);
+            if ($cachedHtml !== null && $this->cacheSegar($cacheFile, $ttl)) {
+                return ['html' => $cachedHtml, 'updated_at' => date('Y-m-d H:i:s', filemtime($cacheFile)), 'error' => null];
+            }
+
+            $attemptFile = WRITEPATH . 'cache/dallap_attempt_' . $tahun . $suffix . '.txt';
+            $throttled   = is_file($attemptFile) && (time() - filemtime($attemptFile)) < 600;
+            if ($throttled) {
+                if ($cachedHtml !== null) {
+                    return ['html' => $cachedHtml, 'updated_at' => date('Y-m-d H:i:s', filemtime($cacheFile)),
                         'error' => 'Data cache — API BKKBN tidak terjangkau. Menampilkan data tersimpan per ' . $this->cacheTimestamp($cacheFile) . '.'];
                 }
+                return ['html' => '', 'updated_at' => null, 'error' => 'API BKKBN tidak terjangkau — coba lagi beberapa menit lagi.'];
             }
-            return ['html' => '', 'updated_at' => null, 'error' => 'API BKKBN tidak terjangkau — coba lagi beberapa menit lagi.'];
-        }
 
-        $filter = ['tahun' => (string) $tahun, 'provinsiId' => '22', 'kabupatenId' => '322',
-            'reportName' => $reportName, 'reportType' => 'html', 'reportCategory' => $def['category']];
-        if ($def['monthly']) {
-            $filter['bulan'] = $bulan;
-        }
-        if ($idKecamatanBkkbn !== null) {
-            $filter['kecamatanId'] = (string) $idKecamatanBkkbn;
-        }
-        $url = 'https://siga-api-gateway.bkkbn.go.id/report-siga-dallap-ocp/viewReport'
-            . '?filterPencarian=' . urlencode(json_encode($filter));
+            $filter = ['tahun' => (string) $tahun, 'provinsiId' => '22', 'kabupatenId' => '322',
+                'reportName' => $reportName, 'reportType' => 'html', 'reportCategory' => $def['category']];
+            if ($def['monthly']) {
+                $filter['bulan'] = $bulan;
+            }
+            if ($idKecamatanBkkbn !== null) {
+                $filter['kecamatanId'] = (string) $idKecamatanBkkbn;
+            }
+            $url = 'https://siga-api-gateway.bkkbn.go.id/report-siga-dallap-ocp/viewReport'
+                . '?filterPencarian=' . urlencode(json_encode($filter));
 
-        $raw = $this->httpGet($url, $this->laporanTimeout());
-        if ($raw === null || trim($raw) === '') {
-            @touch($attemptFile);
-            if (is_file($cacheFile)) {
-                $cached = file_get_contents($cacheFile);
-                if ($cached !== false && $cached !== '') {
-                    return ['html' => $cached, 'updated_at' => date('Y-m-d H:i:s', filemtime($cacheFile)),
+            $raw = $this->httpGet($url, $this->laporanTimeout());
+            if ($raw === null || trim($raw) === '') {
+                @touch($attemptFile);
+                if ($cachedHtml !== null) {
+                    return ['html' => $cachedHtml, 'updated_at' => date('Y-m-d H:i:s', filemtime($cacheFile)),
                         'error' => 'Data cache — API BKKBN tidak terjangkau. Menampilkan data tersimpan per ' . $this->cacheTimestamp($cacheFile) . '.'];
                 }
+                return ['html' => '', 'updated_at' => null, 'error' => 'Gagal mengambil data ' . $def['label'] . ' dari BKKBN.'];
             }
-            return ['html' => '', 'updated_at' => null, 'error' => 'Gagal mengambil data ' . $def['label'] . ' dari BKKBN.'];
-        }
-        @unlink($attemptFile);
+            @unlink($attemptFile);
 
-        if (!is_dir(dirname($cacheFile))) {
-            @mkdir(dirname($cacheFile), 0755, true);
-        }
-        @file_put_contents($cacheFile, $raw);
+            $this->tulisCacheAtomik($cacheFile, $raw);
 
-        return ['html' => $raw, 'updated_at' => date('Y-m-d H:i:s'), 'error' => null];
+            return ['html' => $raw, 'updated_at' => date('Y-m-d H:i:s'), 'error' => null];
+        } finally {
+            $this->lepasKunci($lock);
+        }
     }
 
 
@@ -566,29 +705,25 @@ trait BkkbnMirror
     }
 
 
-    /** GET remote URL — curl dulu, fallback file_get_contents.
-     *  Web: timeout 8 dtk/call + budget total 10 dtk/request + breaker, supaya
-     *  halaman publik tidak menunggu puluhan detik saat SIGA lambat/down.
-     *  CLI (warmup): 15 dtk/call untuk KRS; laporan YanKB/Dallap memakai
-     *  laporanTimeout() = 90 dtk karena JasperReports butuh 35–50 dtk. */
+    /** GET remote URL — HANYA untuk CLI (warmup).
+     *
+     *  Request web tidak pernah memanggil gateway: semua fetch*Internal
+     *  membaca cache (cache-only), dan httpGet() menolak dipanggil dari web
+     *  sebagai lapis pertahanan kedua.
+     *
+     *  CLI: timeout 15 dtk untuk KRS, 90 dtk untuk laporan YanKB/Dallap
+     *  (JasperReports terukur 35–50 dtk). Fallback stream hanya dipakai bila
+     *  ekstensi curl tidak tersedia; kegagalan curl (timeout/koneksi) TIDAK
+     *  diulang dengan stream — dulu ini membuat satu endpoint gagal memakan
+     *  ~16 dtk (timeout dobel). */
     private function httpGet(string $url, ?int $timeout = null): ?string
     {
-        if (PHP_SAPI !== 'cli' && self::$httpDown) {
+        if (!$this->bolehFetchLangsung()) {
+            log_message('warning', 'httpGet diblokir di request web (cache-only): {url}', ['url' => $url]);
             return null;
         }
 
-        $timeout ??= PHP_SAPI === 'cli' ? 15 : 8;
-
-        if (PHP_SAPI !== 'cli') {
-            if (self::$httpBudgetStart === 0.0) {
-                self::$httpBudgetStart = microtime(true);
-            }
-            $sisa = self::HTTP_WEB_BUDGET - (microtime(true) - self::$httpBudgetStart);
-            if ($sisa < 1) {
-                return null;
-            }
-            $timeout = min($timeout, (int) floor($sisa));
-        }
+        $timeout ??= 15;
 
         if (function_exists('curl_init')) {
             $ch = curl_init($url);
@@ -603,22 +738,17 @@ trait BkkbnMirror
             $body  = curl_exec($ch);
             $code  = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
             $err   = curl_error($ch) ?: '-';
-            $errno = curl_errno($ch);
             curl_close($ch);
             if ($body !== false && $code >= 200 && $code < 300) {
                 return $body;
             }
-            if ($errno !== 0 && PHP_SAPI !== 'cli') {
-                self::$httpDown = true;
-            }
             log_message('debug', 'httpGet gagal: {url} (HTTP {code}, curl: {err})', ['url' => $url, 'code' => $code, 'err' => $err]);
 
-            // Server menjawab (4xx/5xx): fallback stream tidak akan mengubah hasil.
-            if ($errno === 0) {
-                return null;
-            }
+            // Gagal koneksi/timeout: jangan fallback ke stream (dobel waktu tunggu).
+            return null;
         }
 
+        // Fallback stream hanya bila ekstensi curl tidak tersedia.
         $ctx = stream_context_create([
             'http' => [
                 'method'  => 'GET',
@@ -632,9 +762,6 @@ trait BkkbnMirror
         ]);
         $body = @file_get_contents($url, false, $ctx);
         if ($body === false) {
-            if (PHP_SAPI !== 'cli') {
-                self::$httpDown = true;
-            }
             log_message('debug', 'httpGet fallback gagal: {url}', ['url' => $url]);
             return null;
         }

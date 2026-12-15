@@ -121,11 +121,19 @@ class DukcapilMapping
         'kk_ker_buruh'      => [['lainnya', 0.4]],
     ];
 
-    /** Rasio status kawin ESTIMASI (A7) — diturunkan dari total SM2/2025. */
-    private const RASIO_KAWIN        = 1.273284; // 166.683 / 130.908
-    private const RASIO_BELUM_KAWIN  = 1.395591; // 182.694 / 130.908
-    private const RASIO_CERAI_HIDUP  = 0.066742; //   8.737 / 130.908
-    private const RASIO_CERAI_MATI   = 0.133445; //  17.469 / 130.908
+    /**
+     * Rasio status kawin ESTIMASI (A7) — porsi KK per status, total = 1,0.
+     *
+     * Diturunkan dari angka SM2/2025 (mar: 166.683 / 182.694 / 8.737 / 17.469,
+     * total 375.583 = total JIWA saat itu), DINORMALISASI dengan total itu
+     * (bukan dibagi total KK 130.908 — versi lama menghasilkan total 2,869
+     * sehingga Sigma status kawin ≈ 2,87 × KK dan warning A3 di 100% desa;
+     * lihat docs/analisis/takisung/README.md bagian A3).
+     */
+    private const RASIO_KAWIN        = 0.443798042; // 166.683 / 375.583
+    private const RASIO_BELUM_KAWIN  = 0.486427767; // 182.694 / 375.583
+    private const RASIO_CERAI_HIDUP  = 0.023262501; //   8.737 / 375.583
+    private const RASIO_CERAI_MATI   = 0.046511690; //  17.469 / 375.583
 
     /**
      * Kolom yang bersumber dari Excel (langsung atau lewat transformasi
@@ -406,11 +414,18 @@ class DukcapilMapping
     {
         $out = [];
 
-        // Status kawin — rasio dari SM2/2025 (kk_total 130.908).
+        // Status kawin — porsi KK hasil normalisasi SM2/2025 (total rasio = 1,0).
+        // Pembulatan diratakan: sisa 1 diambil dari kolom terbesar supaya
+        // Sigma keempat kolom == kkTotal (syarat aturan A3 LaporanConsistency).
         $out['kk_kawin']        = (int) round($kkTotal * self::RASIO_KAWIN);
         $out['kk_belum_kawin']  = (int) round($kkTotal * self::RASIO_BELUM_KAWIN);
         $out['kk_cerai_hidup']  = (int) round($kkTotal * self::RASIO_CERAI_HIDUP);
         $out['kk_cerai_mati']   = (int) round($kkTotal * self::RASIO_CERAI_MATI);
+        $selisihKawin = $kkTotal - ($out['kk_kawin'] + $out['kk_belum_kawin']
+            + $out['kk_cerai_hidup'] + $out['kk_cerai_mati']);
+        if ($selisihKawin !== 0) {
+            $out['kk_belum_kawin'] += $selisihKawin; // kolom terbesar
+        }
 
         // JKN / BPJS
         $out['jkn']           = (int) round($jiwaTotal * 0.80);
