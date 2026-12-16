@@ -77,7 +77,7 @@
       <span><span class="t1">Erdekatala Public API</span><br><span class="t2">Data Agregat Kependudukan Kabupaten Tanah Laut</span></span>
     </a>
     <nav class="docs-topnav">
-      <a class="lbl" href="/api/docs">Dokumentasi</a>
+      <a href="/api/docs">Dokumentasi</a>
       <a class="lbl" href="/api/guide">Panduan</a>
       <a class="lbl" href="/">Beranda</a>
     </nav>
