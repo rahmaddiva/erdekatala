@@ -32,7 +32,7 @@
     body.dark-mode footer.sikada-footer,
     body.dark-mode .info-strip,
     body.dark-mode .api-header,
-    body.dark-mode .guide-header,
+    body.dark-mode .docs-topbar,
     body.dark-mode .api-footer,
     body.dark-mode .guide-footer {
         background: #0a1730 !important;
@@ -173,22 +173,33 @@
     body.dark-mode pre code.hljs .hljs-attr,
     body.dark-mode pre code.hljs .hljs-attribute { color: #82aaff; }
     /* Halaman guide: teks Bootstrap hardcode yang ikut terbalik. */
-    body.dark-mode .sidebar .nav-link { color: #c6d3e6 !important; }
-    body.dark-mode .sidebar .nav-link:hover,
-    body.dark-mode .sidebar .nav-link.active { color: #6db4e8 !important; }
+    body.dark-mode .docs-side .nav-link,
+    body.dark-mode .docs-rail a { color: #c6d3e6 !important; }
+    body.dark-mode .docs-side .nav-link:hover,
+    body.dark-mode .docs-side .nav-link.active,
+    body.dark-mode .docs-rail a:hover,
+    body.dark-mode .docs-rail a.active { color: #6db4e8 !important; }
     body.dark-mode .table td,
-    body.dark-mode .table th { color: #dbe6f5 !important; border-color: #26364f !important; }
-    body.dark-mode .table thead th { background: #0a1730 !important; color: #8fa1b8 !important; }
+    body.dark-mode .table th,
+    body.dark-mode .docs-table td,
+    body.dark-mode .docs-table th { color: #dbe6f5 !important; border-color: #26364f !important; }
+    body.dark-mode .table thead th,
+    body.dark-mode .docs-table th { background: #0a1730 !important; color: #8fa1b8 !important; }
     body.dark-mode .step-card .card-header h5 { color: #e8eef6 !important; }
     body.dark-mode .base-url-box,
     body.dark-mode .key-box { background: #0b1526 !important; color: #dbe6f5 !important; border-color: #26364f !important; }
+    body.dark-mode .callout,
+    body.dark-mode .callout-warn,
+    body.dark-mode .callout-info,
     body.dark-mode .alert-info,
     body.dark-mode .alert-warning { background: #12314f !important; color: #dbe6f5 !important; border-color: #24547f !important; }
     body.dark-mode code:not(pre code) { background: #1b2c47 !important; color: #6db4e8 !important; }
     body.dark-mode .nav-lang .nav-link { color: #6db4e8 !important; }
     body.dark-mode .nav-lang .nav-link.active { background: #3a96dd !important; color: #fff !important; }
-    body.dark-mode .guide-header .btn-light { background: #132239 !important; color: #e8eef6 !important; border: 1px solid #26364f !important; }
-    body.dark-mode .guide-header .btn-light:hover { background: #1b2c47 !important; }
+    body.dark-mode .docs-topnav a.lbl { background: #132239 !important; color: #e8eef6 !important; border: 1px solid #26364f !important; }
+    body.dark-mode .docs-topnav a.lbl:hover { background: #1b2c47 !important; }
+    body.dark-mode .tab-content { background: #132239 !important; border-color: #26364f !important; }
+    body.dark-mode .docs-lead { color: #8fa1b8 !important; }
     /* Halaman register & register_success. */
     body.dark-mode .register-card,
     body.dark-mode .success-card { background: #132239 !important; border-color: #26364f !important; }

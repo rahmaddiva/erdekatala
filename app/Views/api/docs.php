@@ -5,93 +5,82 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Erdekatala API Docs</title>
     <link rel="stylesheet" href="https://unpkg.com/swagger-ui-dist@5.17.14/swagger-ui.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap" rel="stylesheet">
-    <style>
-        .cursor-follower {
-            position: fixed;
-            width: 20px;
-            height: 20px;
-            border-radius: 50%;
-            border: 2px solid rgba(0, 91, 172, 0.6);
-            pointer-events: none;
-            z-index: 9999;
-            top: 0;
-            left: 0;
-            opacity: 0;
-        }
-        .cursor-follower.active { opacity: 1; }
-    </style>
+    <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@300;400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
     <style>
         :root{
             --ink:#0a2a4a; --ink-2:#103a5c;
             --primary:#005bac; --primary-d:#004a8c;
-            --paper:#eef3f8; --paper-2:#ffffff;
-            --line:#d5dfee; --muted:#6b7280;
+            --paper:#f6f8fb; --paper-2:#ffffff;
+            --line:#dbe4ef; --muted:#5b6b7f;
         }
+        body.dark-mode{--line:#26364f;}
         *{box-sizing:border-box;}
-        body{margin:0;background:var(--paper);font-family:"Poppins",sans-serif;color:var(--ink);}
-        h1,h2,h3{font-family:"Poppins",sans-serif;}
+        body{margin:0;background:var(--paper);font-family:"Source Sans 3",sans-serif;color:var(--ink);font-size:16px;}
 
-        .api-header{
-            background:var(--ink);color:#fff;padding:16px 40px;
-            display:flex;align-items:center;justify-content:space-between;
-            border-bottom:3px solid var(--primary);
-            position:sticky;top:0;z-index:100;box-shadow:0 2px 12px rgba(0,0,0,0.25);
+        /* --- Topbar (selaras /api/guide) --- */
+        .docs-topbar{position:sticky;top:0;z-index:1030;background:var(--ink);border-bottom:3px solid var(--primary);box-shadow:0 2px 10px rgba(6,24,44,.25);}
+        .docs-topbar-inner{max-width:1320px;margin:0 auto;padding:0 20px;height:60px;display:flex;align-items:center;justify-content:space-between;gap:16px;}
+        .docs-brand{display:flex;align-items:center;gap:12px;color:#fff;text-decoration:none;}
+        .docs-brand:hover{color:#fff;text-decoration:none;}
+        .docs-brand img{height:38px;width:auto;}
+        .docs-brand .t1{font-weight:700;font-size:1rem;line-height:1.15;}
+        .docs-brand .t2{font-size:.74rem;color:rgba(255,255,255,.65);line-height:1.15;}
+        .docs-topnav{display:flex;gap:8px;align-items:center;}
+        .docs-topnav a{color:rgba(255,255,255,.82);font-size:.88rem;font-weight:600;padding:7px 13px;border-radius:7px;text-decoration:none;white-space:nowrap;}
+        .docs-topnav a:hover{background:rgba(255,255,255,.12);color:#fff;text-decoration:none;}
+        .docs-topnav a.cta{background:var(--primary);color:#fff;}
+        .docs-topnav a.cta:hover{background:#0073d6;}
+        .docs-topnav a i{margin-right:.35rem;}
+        @media(max-width:767px){
+            .docs-brand .t2{display:none;}
+            .docs-topnav a.lbl{display:none;}
         }
-        .api-header .brand{display:flex;align-items:center;gap:14px;}
-        .api-header .brand-logo{
-            height:40px;width:auto;flex-shrink:0;
-        }
-        .api-header h1{margin:0;font-size:1.3rem;font-weight:700;}
-        .api-header p{margin:2px 0 0;font-size:0.83rem;opacity:0.7;font-weight:300;}
-        .api-header .btn-group a{
-            display:inline-block;margin-left:10px;padding:8px 18px;border-radius:6px;
-            text-decoration:none;font-size:0.85rem;font-weight:600;transition:all .15s;
-        }
-        .btn-primary{background:var(--primary);color:#fff;}
-        .btn-primary:hover{background:var(--primary-d);}
-        .btn-outline{border:1px solid rgba(255,255,255,0.35);color:#fff;}
-        .btn-outline:hover{background:rgba(255,255,255,0.1);border-color:rgba(255,255,255,0.6);}
+
+        .docs-shell{max-width:1320px;margin:0 auto;padding:26px 20px 44px;}
 
         .api-footer{
-            background:var(--ink);color:rgba(255,255,255,0.55);text-align:center;
-            padding:22px 40px;font-size:0.83rem;border-top:3px solid var(--primary);line-height:1.7;
+            background:var(--ink);color:rgba(255,255,255,.6);text-align:center;
+            padding:24px 16px;font-size:.85rem;border-top:3px solid var(--primary);line-height:1.8;
         }
-        .api-footer a{color:var(--primary);text-decoration:none;font-weight:600;}
+        .api-footer a{color:#7db8ec;text-decoration:none;font-weight:600;}
         .api-footer a:hover{text-decoration:underline;}
 
-        .swagger-ui{background:var(--paper);font-family:"Source Sans 3",sans-serif;}
+        /* --- Swagger UI overrides --- */
+        .swagger-ui{background:transparent;font-family:"Source Sans 3",sans-serif;color:var(--ink);}
         .swagger-ui .topbar{display:none;}
-        .swagger-ui .information-container{padding:20px 20px 0;}
+        .swagger-ui .information-container{padding:0;}
         .swagger-ui .info{
-            background:var(--paper-2);border-radius:10px;padding:24px 28px;
-            box-shadow:0 1px 4px rgba(15,25,35,0.07);border:1px solid var(--line);
+            background:var(--paper-2);border-radius:12px;padding:26px 30px;margin-bottom:18px;
+            box-shadow:0 1px 4px rgba(15,25,35,.07);border:1px solid var(--line);
         }
-        .swagger-ui .info .title{color:var(--ink);font-family:"Libre Baskerville",serif;}
+        .swagger-ui .info .title{color:var(--ink);font-family:"Source Sans 3",sans-serif;font-weight:700;}
         .swagger-ui .info .base-url{color:var(--muted);}
         .swagger-ui .scheme-container{
-            background:var(--paper-2);box-shadow:0 1px 4px rgba(15,25,35,0.07);
-            padding:14px 20px;border-bottom:1px solid var(--line);
+            background:var(--paper-2);box-shadow:0 1px 4px rgba(15,25,35,.07);
+            padding:14px 20px;border:1px solid var(--line);border-radius:12px;margin-bottom:18px;
         }
         .swagger-ui .opblock-tag{
             color:var(--ink);font-weight:700;border-bottom:2px solid var(--line);
-            font-family:"Libre Baskerville",serif;
+            font-family:"Source Sans 3",sans-serif;scroll-margin-top:84px;
         }
+        .swagger-ui .opblock{border-radius:10px;}
         .swagger-ui .opblock.opblock-get .opblock-summary-method{background:var(--primary);}
-        .swagger-ui .opblock.opblock-get{border-color:var(--primary);background:rgba(0,91,172,0.04);}
+        .swagger-ui .opblock.opblock-get{border-color:var(--primary);background:rgba(0,91,172,.04);}
         .swagger-ui .opblock.opblock-get .opblock-summary{border-color:var(--line);}
         .swagger-ui .btn.authorize{border-color:var(--primary);color:var(--primary);}
         .swagger-ui .btn.authorize svg{fill:var(--primary);}
         .swagger-ui .btn.authorize.unlocked svg{fill:var(--primary);}
         .swagger-ui section.models{
-            background:var(--paper-2);border-radius:10px;border:1px solid var(--line);
-            box-shadow:0 1px 4px rgba(15,25,35,0.07);
+            background:var(--paper-2);border-radius:12px;border:1px solid var(--line);
+            box-shadow:0 1px 4px rgba(15,25,35,.07);
         }
         .swagger-ui .model-box{background:var(--paper);}
         .swagger-ui .opblock .opblock-section-header{background:var(--paper);border-bottom:1px solid var(--line);}
-        .swagger-ui .opblock-body pre{background:var(--ink);border-radius:6px;}
+        .swagger-ui .opblock-body pre{background:#0d2137;border-radius:8px;}
+        .swagger-ui .opblock-body pre code{font-family:"JetBrains Mono",monospace;}
         .swagger-ui table thead tr td{color:var(--muted);font-weight:600;border-bottom:1px solid var(--line);}
         .swagger-ui .parameter__name{color:var(--ink);font-weight:600;}
         .swagger-ui .scheme-container .schemes-server-container label{color:var(--ink);font-weight:600;}
@@ -99,22 +88,21 @@
 </head>
 <body>
 
-<div class="api-header">
-    <div class="brand">
-        <img src="/assets/dist/img/erdekatala.png" alt="Erdekatala" class="brand-logo">
-        <div>
-            <h1>Erdekatala Public API</h1>
-            <p>Data Agregat Kependudukan Kabupaten Tanah Laut, Kalimantan Selatan</p>
-        </div>
-    </div>
-    <div class="btn-group">
-        <a href="/api/guide" class="btn-outline">Panduan Integrasi</a>
-        <a href="/api/register" class="btn-primary">Dapatkan API Key</a>
-        <a href="/" class="btn-outline">Kembali ke Website</a>
-    </div>
-</div>
+<header class="api-header docs-topbar">
+  <div class="docs-topbar-inner">
+    <a class="docs-brand" href="/">
+      <img src="/assets/dist/img/erdekatala.png" alt="Erdekatala">
+      <span><span class="t1">Erdekatala Public API</span><br><span class="t2">Data Agregat Kependudukan Kabupaten Tanah Laut</span></span>
+    </a>
+    <nav class="docs-topnav">
+      <a class="lbl" href="/api/guide">Panduan Integrasi</a>
+      <a class="lbl" href="/">Beranda</a>
+      <a class="cta" href="/api/register"><i class="fas fa-key mr-1"></i>Dapatkan API Key</a>
+    </nav>
+  </div>
+</header>
 
-<div id="swagger-ui"></div>
+<div class="docs-shell"><div id="swagger-ui"></div></div>
 
 <div class="api-footer">
     Erdekatala &middot; Sistem Informasi Kependudukan Kabupaten Tanah Laut, Kalimantan Selatan<br>
@@ -626,29 +614,7 @@
         }
     });
 </script>
-<div class="cursor-follower" id="cursorFollower"></div>
-<script>
-    (function() {
-        var f = document.getElementById('cursorFollower');
-        var mx = 0, my = 0, fx = 0, fy = 0;
-        var speed = 0.08;
-        document.addEventListener('mousemove', function(e) {
-            mx = e.clientX;
-            my = e.clientY;
-            if (!f.classList.contains('active')) f.classList.add('active');
-        });
-        document.addEventListener('mouseleave', function() {
-            f.classList.remove('active');
-        });
-        (function loop() {
-            fx += (mx - fx) * speed;
-            fy += (my - fy) * speed;
-            f.style.left = (fx - 10) + 'px';
-            f.style.top = (fy - 10) + 'px';
-            requestAnimationFrame(loop);
-        })();
-    })();
-</script>
+
     <?= $this->setVar('variant', 'bg')->include('templates/theme_toggle') ?>
 </body>
 </html>
