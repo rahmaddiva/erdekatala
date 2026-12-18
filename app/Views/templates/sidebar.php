@@ -144,6 +144,14 @@
                     <?php endif; ?>
                 <?php endif; ?>
 
+                <li class="nav-header">INFORMASI</li>
+                <li class="nav-item">
+                    <a href="<?= base_url('pembaruan') ?>" class="nav-link <?= ($s1 == 'pembaruan') ? 'active' : '' ?>">
+                        <i class="nav-icon fas fa-rocket"></i>
+                        <p>Pembaruan Aplikasi</p>
+                    </a>
+                </li>
+
                 <?php if (can('apikeys.manage')): ?>
                     <li class="nav-header">API PUBLIK</li>
                     <li class="nav-item <?= ($s1 == 'apikeys') ? 'menu-open' : '' ?>">

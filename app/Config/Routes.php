@@ -69,6 +69,9 @@ $routes->get('/laporan/riwayat/(:num)', 'LaporanAgregatController::getRiwayat/$1
 $routes->get('/laporan/aktivitas', 'LaporanAgregatController::aktivitas');
 $routes->get('laporan/detailDesa/(:num)', 'LaporanAgregatController::detailDesa/$1');
 
+// Pembaruan aplikasi (riwayat rilis dari kode, tanpa database)
+$routes->get('/pembaruan', 'PembaruanController::index');
+
 // AJAX Routes untuk Chained Dropdown
 $routes->get('dashboard/getDesaByKecamatan/(:num)', 'DashboardController::getDesaByKecamatan/$1');
 $routes->get('dashboard/getDusunByDesa/(:num)', 'DashboardController::getDusunByDesa/$1');

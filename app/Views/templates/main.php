@@ -422,6 +422,54 @@
         body.dark-mode .swal2-close { color:#94a3b8; }
         body.dark-mode .swal2-timer-progress-bar { background:rgba(255,255,255,.35); }
         body.dark-mode .swal2-toast { background:#1f2a3a; color:#e8eef6; }
+
+        /* ============================================================
+           NOTIFIKASI BELL (dropdown) — flat, 1px border, ikon status
+        ============================================================ */
+        .notif-dropdown { width: 380px; max-width: calc(100vw - 1.5rem); padding: 0; border: 1px solid var(--lte-border, #dee2e6); border-radius: 12px; box-shadow: 0 12px 32px rgba(0,0,0,.16); overflow: hidden; }
+        .notif-head { display:flex; align-items:center; justify-content:space-between; gap:.5rem; padding:.7rem .9rem; border-bottom:1px solid var(--lte-border,#dee2e6); background:var(--lte-card-bg,#fff); }
+        .notif-head-title { display:flex; align-items:center; gap:.5rem; min-width:0; }
+        .notif-head-title strong { font-size:.92rem; color:var(--lte-text,#212529); }
+        .notif-count { font-size:.68rem; font-weight:700; text-transform:uppercase; letter-spacing:.03em; color:#005bac; background:rgba(0,91,172,.1); border:1px solid rgba(0,91,172,.25); border-radius:999px; padding:.08rem .5rem; white-space:nowrap; }
+        .notif-head .notif-read-all { font-size:.76rem; font-weight:600; text-decoration:none; color:#005bac; white-space:nowrap; }
+        .notif-list { max-height: min(420px, 70vh); overflow-y: auto; }
+        .notif-item { display:flex; gap:.7rem; padding:.7rem .9rem; cursor:pointer; border-bottom:1px solid var(--lte-border,#dee2e6); transition:background .15s ease; }
+        .notif-item:last-child { border-bottom:none; }
+        .notif-item:hover, .notif-item:focus-visible { background:rgba(0,91,172,.06); outline:none; }
+        .notif-item.notif-unread { background:rgba(0,91,172,.045); }
+        .notif-item.notif-unread:hover { background:rgba(0,91,172,.09); }
+        .notif-ico { flex:0 0 auto; width:34px; height:34px; border-radius:9px; display:inline-flex; align-items:center; justify-content:center; font-size:.85rem; color:#fff; }
+        .notif-ico.amber { background:#f59e0b; } .notif-ico.blue { background:#2563eb; }
+        .notif-ico.violet { background:#7c3aed; } .notif-ico.slate { background:#64748b; }
+        .notif-body { min-width:0; flex:1; }
+        .notif-title { display:flex; align-items:center; gap:.4rem; font-size:.84rem; font-weight:700; color:var(--lte-text,#212529); line-height:1.35; }
+        .notif-dot { flex:0 0 auto; width:7px; height:7px; border-radius:50%; background:#005bac; }
+        .notif-msg { margin:.15rem 0 .25rem; font-size:.78rem; line-height:1.45; color:var(--lte-muted,#6c757d); display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+        .notif-meta { display:flex; align-items:center; gap:.55rem; font-size:.7rem; color:var(--lte-muted,#6c757d); }
+        .notif-meta .notif-kind { background:var(--lte-bg,#f4f6f9); border:1px solid var(--lte-border,#dee2e6); border-radius:999px; padding:.02rem .45rem; }
+        .notif-meta .notif-delete { margin-left:auto; color:#dc2626; opacity:.65; font-size:.8rem; }
+        .notif-meta .notif-delete:hover { opacity:1; }
+        .notif-empty { text-align:center; padding:1.6rem 1rem; color:var(--lte-muted,#6c757d); }
+        .notif-empty i { font-size:1.6rem; opacity:.55; }
+        .notif-empty p { margin:.5rem 0 .1rem; font-weight:700; color:var(--lte-text,#212529); font-size:.86rem; }
+        .notif-empty span { font-size:.76rem; }
+        .notif-foot { display:flex; align-items:center; justify-content:center; gap:.4rem; padding:.6rem; font-size:.78rem; font-weight:600; color:#005bac; text-decoration:none; border-top:1px solid var(--lte-border,#dee2e6); background:var(--lte-card-bg,#fff); }
+        .notif-foot:hover { background:rgba(0,91,172,.06); color:#004a8c; }
+        body.dark-mode .notif-count { color:#6db4e8; background:rgba(58,150,221,.14); border-color:rgba(58,150,221,.35); }
+        body.dark-mode .notif-head .notif-read-all, body.dark-mode .notif-foot { color:#6db4e8; }
+        body.dark-mode .notif-item:hover, body.dark-mode .notif-item:focus-visible { background:rgba(58,150,221,.12); }
+        body.dark-mode .notif-item.notif-unread { background:rgba(58,150,221,.08); }
+        body.dark-mode .notif-dot { background:#6db4e8; }
+        /* Di layar kecil, dropdown menjangkarkan kanan ke lonceng sehingga bisa
+           keluar tepi kiri viewport; tempelkan ke tepi layar sebagai sheet. */
+        @media (max-width: 575.98px) {
+            .notif-dropdown,
+            .notif-dropdown.dropdown-menu-right {
+                position: fixed !important;
+                top: 56px !important; left: .75rem !important; right: .75rem !important;
+                width: auto; max-width: none; transform: none !important;
+            }
+        }
     </style>
 </head>
 
@@ -722,21 +770,38 @@
                 $.get('<?= base_url('notifikasi/list') ?>', function (res) {
                     $('#notifDropdown').html(res.html);
                     if (res.count > 0) {
-                        $('#notifBadge').text(res.count).show();
+                        // Lebih dari 9 unread: tampilkan "9+" agar badge tetap kecil.
+                        $('#notifBadge').text(res.count > 9 ? '9+' : res.count).show();
+                        $('#notifBell').attr('aria-label', res.count + ' notifikasi belum dibaca');
                     } else {
                         $('#notifBadge').hide();
+                        $('#notifBell').attr('aria-label', 'Tidak ada notifikasi baru');
                     }
                 });
             }
 
             loadNotif();
 
-            $('#notifDropdown').on('click', '.notif-item', function (e) {
-                var $item = $(this);
+            function openNotif($item) {
                 var url = $item.data('url');
                 $.post('<?= base_url('notifikasi/read') ?>/' + $item.data('id'), CSRF);
                 if (url) {
                     window.location.href = url;
+                }
+            }
+
+            $('#notifDropdown').on('click', '.notif-item', function (e) {
+                openNotif($(this));
+            });
+
+            // Akses keyboard: item notifikasi bisa difokus (tabindex=0).
+            // Guard: event dari tombol hapus di dalam item ikut ter-bubble ke sini;
+            // tanpa cek ini preventDefault() membatalkan hapus dan justru membuka notifikasi.
+            $('#notifDropdown').on('keydown', '.notif-item', function (e) {
+                if (e.target !== this) return;
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    openNotif($(this));
                 }
             });
 
