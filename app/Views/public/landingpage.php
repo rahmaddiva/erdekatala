@@ -392,14 +392,15 @@ $renderYankbTable = static function (array $data): string {
             .btn-login:hover, .filter-bar .btn-filter:hover { transform: none; }
         }
 
+        .hero { position: relative; overflow: hidden; }
+        /* Hero SaaS dua kolom: narasi kiri, panel pratinjau data kanan. */
         .hero-top {
-            display: flex;
-            align-items: flex-start;
-            justify-content: space-between;
-            gap: 2rem;
-            flex-wrap: wrap;
+            display: grid;
+            grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+            align-items: center;
+            gap: 3rem;
         }
-        .hero-copy { max-width: 680px; }
+        .hero-copy { max-width: 560px; }
         .hero .eyebrow {
             display: inline-flex;
             align-items: center;
@@ -454,6 +455,63 @@ $renderYankbTable = static function (array $data): string {
         }
         .status-pill i { color: var(--primary); font-size: 0.9rem; }
         .status-pill.muted i { color: var(--muted); }
+
+        /* ===== HERO CTA ===== */
+        .hero-cta { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.5rem; }
+        .hero-cta .btn-hero {
+            display: inline-flex; align-items: center; gap: 0.5rem;
+            min-height: 44px; padding: 0.7rem 1.5rem;
+            border-radius: 8px; font-weight: 600; font-size: 0.92rem;
+            background: var(--primary); color: #fff; border: 1px solid var(--primary);
+            transition: background .2s ease, transform .2s ease;
+        }
+        .hero-cta .btn-hero:hover { background: var(--primary-d); color: #fff; transform: translateY(-1px); }
+        .hero-cta .btn-hero.ghost {
+            background: transparent; color: var(--ink-soft); border-color: var(--border);
+        }
+        .hero-cta .btn-hero.ghost:hover { border-color: var(--ink); color: var(--ink); }
+
+        /* ===== HERO PREVIEW PANEL ===== */
+        .hero-preview { position: relative; }
+        .hero-preview .preview-card {
+            background: var(--paper);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            box-shadow: var(--shadow-lg);
+            padding: 1rem;
+        }
+        .preview-bar { display: flex; gap: 0.35rem; margin-bottom: 0.8rem; }
+        .preview-bar i { width: 9px; height: 9px; border-radius: 50%; background: var(--paper-3); }
+        .preview-bar i:first-child { background: #e07070; }
+        .preview-bar i:nth-child(2) { background: #e6b850; }
+        .preview-bar i:nth-child(3) { background: #67b97a; }
+        .preview-stats { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 0.55rem; }
+        .preview-stats .pstat {
+            background: var(--paper-2); border: 1px solid var(--border);
+            border-radius: 8px; padding: 0.5rem 0.65rem; min-width: 0;
+        }
+        .preview-stats .pl {
+            font-size: 0.62rem; text-transform: uppercase; letter-spacing: 0.08em;
+            color: var(--muted); font-weight: 700;
+        }
+        .preview-stats .pv { font-size: 1.05rem; font-weight: 700; color: var(--ink); line-height: 1.25; white-space: nowrap; }
+        .preview-stats .pv small { font-size: 0.62rem; color: var(--good); font-weight: 600; }
+        .preview-chart {
+            display: flex; align-items: flex-end; gap: 5px; height: 96px;
+            margin-top: 0.55rem; padding: 0.65rem;
+            background: var(--paper-2); border: 1px solid var(--border); border-radius: 8px;
+        }
+        .preview-chart span { flex: 1; background: var(--primary); border-radius: 3px 3px 0 0; opacity: 0.85; }
+        .preview-chart span:nth-child(even) { background: var(--accent-l); }
+        .hero-preview .float-badge {
+            position: absolute; display: inline-flex; align-items: center; gap: 0.4rem;
+            background: var(--paper); border: 1px solid var(--border); border-radius: 8px;
+            box-shadow: var(--shadow-md); padding: 0.4rem 0.7rem;
+            font-size: 0.72rem; font-weight: 600; color: var(--ink-soft);
+        }
+        .hero-preview .float-badge i { color: var(--good); }
+        .hero-preview .fb-1 { bottom: -14px; left: -16px; }
+        .hero-preview .fb-2 { top: -14px; right: -10px; }
 
         /* ===== FILTER BAR ===== */
         .filter-bar {
@@ -525,6 +583,10 @@ $renderYankbTable = static function (array $data): string {
 
         /* ===== SECTION SHELL ===== */
         section.block { padding: 3rem 0; }
+
+        /* Anchor dalam halaman (#ringkasan-data dll) tidak boleh mendarat di
+           bawah navbar sticky (80px di semua breakpoint) + ruang napas. */
+        section[id], [id^="tab-"], #monitoring-bkkbn { scroll-margin-top: 96px; }
 
         /* ===== GRUP COLLAPSE (bagian 3: data pihak ketiga) ===== */
         .group-collapse { display: block; }
@@ -1086,7 +1148,7 @@ $renderYankbTable = static function (array $data): string {
         .krs-toolbar {
             display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
             gap: .75rem; padding: .9rem 1.1rem;
-            background: linear-gradient(135deg, #103a5c 0%, #243556 100%);
+            background: #103a5c;
             color: #fff;
         }
         .krs-toolbar h3 {
@@ -1277,6 +1339,10 @@ $renderYankbTable = static function (array $data): string {
 		@media (max-width: 768px) {
             .hero { padding: 3rem 0 2.5rem; }
             .hero-meta { gap: 1rem; }
+            .hero-top { grid-template-columns: 1fr; gap: 2rem; }
+            .hero-copy { max-width: none; }
+            .hero-preview .fb-1 { left: 0; }
+            .hero-preview .fb-2 { right: 0; }
             .section-head { flex-direction: column; align-items: flex-start; }
             .stat-grid { gap: 0.75rem; }
         }
@@ -1436,25 +1502,65 @@ $renderYankbTable = static function (array $data): string {
                     <span class="eyebrow">Portal Data Kependudukan</span>
                     <h1>Rumah Data Kependudukan Tanah Laut</h1>
                     <p class="lead">Erdekatala (<em>Elektronik Rumah Data Kependudukan Tanah Laut</em>) — data agregat jiwa, kartu keluarga, pendidikan, pekerjaan, piramida penduduk, serta cakupan JKN/BPJS dan KB-PUS tingkat desa.</p>
+                    <div class="hero-cta">
+                        <a href="#ringkasan-data" class="btn-hero"><i class="bi bi-grid-1x2-fill"></i>Jelajahi Data</a>
+                        <a href="<?= site_url('/api/docs') ?>" class="btn-hero ghost"><i class="bi bi-code-slash"></i>Dokumentasi API</a>
+                    </div>
+                    <div class="hero-status" style="margin-top:1.25rem;">
+                        <span class="status-pill">
+                            <i class="bi bi-database-check"></i>
+                            <?php if ($profilMode === 'dukcapil'): ?>
+                                Dukcapil · DKB Semester <?= esc($romawiSemester((int) ($profilMeta['semester'] ?? 1))) ?> <?= (int) ($profilMeta['tahun'] ?? 2026) ?>
+                            <?php elseif ($latestPeriod): ?>
+                                Data terbaru <?= esc($bulanNama[$latestPeriod['bulan']] ?? '-') ?> <?= (int) $latestPeriod['tahun'] ?>
+                            <?php else: ?>
+                                Belum ada data
+                            <?php endif; ?>
+                        </span>
+                        <span class="status-pill muted"<?= in_array($profilMode, ['dukcapil', 'campuran'], true) ? ' title="' . esc($dkbLabel) . '"' : '' ?>>
+                            <i class="bi bi-clock-history"></i>Sumber: <?= esc($profilMode === 'dukcapil'
+                                ? 'Dukcapil'
+                                : ($profilMode === 'campuran'
+                                    ? 'Dukcapil + laporan desa'
+                                    : 'laporan desa')) ?>
+                        </span>
+                    </div>
                 </div>
-                <div class="hero-status">
-                    <span class="status-pill">
-                        <i class="bi bi-database-check"></i>
-                        <?php if ($profilMode === 'dukcapil'): ?>
-                            Dukcapil · DKB Semester <?= esc($romawiSemester((int) ($profilMeta['semester'] ?? 1))) ?> <?= (int) ($profilMeta['tahun'] ?? 2026) ?>
-                        <?php elseif ($latestPeriod): ?>
-                            Data terbaru <?= esc($bulanNama[$latestPeriod['bulan']] ?? '-') ?> <?= (int) $latestPeriod['tahun'] ?>
-                        <?php else: ?>
-                            Belum ada data
-                        <?php endif; ?>
-                    </span>
-                    <span class="status-pill muted"<?= in_array($profilMode, ['dukcapil', 'campuran'], true) ? ' title="' . esc($dkbLabel) . '"' : '' ?>>
-                        <i class="bi bi-clock-history"></i>Sumber: <?= esc($profilMode === 'dukcapil'
-                            ? 'Dukcapil'
-                            : ($profilMode === 'campuran'
-                                ? 'Dukcapil + laporan desa'
-                                : 'laporan desa')) ?>
-                    </span>
+                <div class="hero-preview" aria-hidden="true">
+                    <div class="preview-card">
+                        <div class="preview-bar"><i></i><i></i><i></i></div>
+                        <div class="preview-stats">
+                            <div class="pstat">
+                                <div class="pl">Total Jiwa</div>
+                                <div class="pv"><?= number_format($jiwaTotal, 0, ',', '.') ?></div>
+                            </div>
+                            <div class="pstat">
+                                <div class="pl">Kartu Keluarga</div>
+                                <div class="pv"><?= number_format($kkTotal, 0, ',', '.') ?></div>
+                            </div>
+                            <div class="pstat">
+                                <div class="pl">Desa Lapor</div>
+                                <?php $covPrev = $coverage ?? ['total_desa' => 0, 'desa_lapor' => 0]; ?>
+                                <div class="pv"><?= (int) $covPrev['desa_lapor'] ?><small> / <?= (int) $covPrev['total_desa'] ?></small></div>
+                            </div>
+                        </div>
+                        <div class="preview-chart">
+                            <?php
+                            // Batang mini dari piramida usia (L+P per kelompok) — dinormalisasi ke tinggi maksimum.
+                            $previewBars = [];
+                            foreach ($ageLabels as $idx => $lbl) {
+                                $previewBars[] = (int) ($piramidaL[$idx] ?? 0) + (int) ($piramidaP[$idx] ?? 0);
+                            }
+                            $previewMax = $previewBars ? max($previewBars) : 0;
+                            foreach (array_slice($previewBars, 0, 12) as $v):
+                                $h = $previewMax > 0 ? max(4, round($v / $previewMax * 100)) : 4;
+                            ?>
+                                <span style="height: <?= $h ?>%"></span>
+                            <?php endforeach; ?>
+                        </div>
+                    </div>
+                    <div class="float-badge fb-1"><i class="bi bi-check-circle-fill"></i>Data agregat tervalidasi</div>
+                    <div class="float-badge fb-2"><i class="bi bi-heart-pulse-fill" style="color:var(--accent-p)"></i>JKN/BPJS · KB-PUS</div>
                 </div>
             </div>
 
@@ -1541,7 +1647,7 @@ $renderYankbTable = static function (array $data): string {
         <?php else: ?>
 
         <!-- ===== RINGKASAN CAKUPAN ===== -->
-        <section class="block" style="padding-top: 2rem;">
+        <section class="block" id="ringkasan-data" style="padding-top: 2rem;">
             <div class="section-head">
                 <h2>Ringkasan Data</h2>
                 <span class="crumb">Skop: <strong><?= esc($pendudukKey) ?></strong> - <?= esc($scopeDetail) ?></span>

@@ -39,6 +39,13 @@
     }
     body.dark-mode .btn-login { background: #3a96dd !important; }
     /* Bagian baru landing: hero terang, pill status, strip catatan, kartu angka. */
+    /* Hero SaaS: panel pratinjau & CTA di dark mode. */
+    body.dark-mode .hero-preview .preview-card,
+    body.dark-mode .hero-preview .float-badge { background: #0f1f36 !important; border-color: #26364f !important; }
+    body.dark-mode .preview-stats .pstat,
+    body.dark-mode .preview-chart { background: #0b1526 !important; border-color: #26364f !important; }
+    body.dark-mode .hero-cta .btn-hero.ghost { color: #c6d3e6 !important; border-color: #26364f !important; }
+    body.dark-mode .hero-cta .btn-hero.ghost:hover { border-color: #6db4e8 !important; color: #e8eef6 !important; }
     body.dark-mode .status-pill { background: #0b1526 !important; border-color: #26364f !important; color: #c6d3e6 !important; }
     body.dark-mode .status-pill i { color: #6db4e8 !important; }
     body.dark-mode .note-strip { background: #0b1526 !important; border-color: #26364f !important; border-left-color: #3a96dd !important; }

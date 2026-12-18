@@ -203,8 +203,10 @@ $slugify = function($name) {
         .btn-login:hover { background: var(--primary); color: #fff; }
 
         /* ===== PAGE HEADER ===== */
+        /* Flat solid (design system: tanpa gradient). Ilustrasi halus digambar
+           dengan pseudo-element titik/lingkaran datar, bukan gradient. */
         .page-hero {
-            background: linear-gradient(135deg, var(--ink) 0%, #14467e 100%);
+            background: var(--ink);
             color: #fff;
             padding: 3.5rem 0 3rem;
             position: relative;
@@ -213,9 +215,10 @@ $slugify = function($name) {
         .page-hero::before {
             content: ""; position: absolute; top: 0; right: 0;
             width: 55%; height: 100%;
-            background:
-                radial-gradient(circle at 80% 20%, rgba(0,91,172,.22), transparent 55%),
-                radial-gradient(circle at 95% 75%, rgba(45,108,223,.15), transparent 50%);
+            background-image: radial-gradient(circle, rgba(255,255,255,.10) 1.6px, transparent 1.6px);
+            background-size: 22px 22px;
+            mask-image: linear-gradient(90deg, transparent, #000 40%);
+            -webkit-mask-image: linear-gradient(90deg, transparent, #000 40%);
             pointer-events: none;
         }
         .page-hero::after {
@@ -415,7 +418,7 @@ $slugify = function($name) {
         }
         .profil-photo-placeholder {
             border-radius: 10px; border: 1.5px dashed var(--border);
-            background: linear-gradient(135deg, var(--paper), var(--paper-3));
+            background: var(--paper-2);
             display: grid; place-items: center; min-height: 260px;
         }
         .profil-photo-placeholder i { font-size: 3rem; color: var(--paper-3); }
