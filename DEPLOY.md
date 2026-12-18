@@ -33,7 +33,25 @@ ci4_core/
                     # (TIDAK ADA `.env` di dalam paket ini)
 ```
 
-### Rilis terbaru — 2026-12-09
+### Rilis terbaru — 2026-12-18
+
+| Varian | Nama file | Ukuran | Isi |
+|---|---|---|---|
+| **Patch** | `ci4_core-patch-2026-12-18.zip` | ~1,1 MB (17 file: `app/` + `public/assets/img/logoheader.png`) | kumulatif sejak deploy 2026-12-09 (`ee21bfe`): BKKBN cache-only + warmup Dallap per-kecamatan, fix A3 status kawin, chart PDF dashboard, redesign halaman API docs, hero SaaS landingpage & halaman kecamatan |
+| **Full** | `ci4_core-deploy-2026-12-18.zip` | ~73,7 MB (6.641 file) | seluruh aplikasi + `vendor/` (TANPA `writable/` lokal, `.env`, `database.sql`) |
+
+- Rilis ini **tidak mengubah skema database** dan **tidak menambah migration** →
+  patch **tidak** menyertakan `database.sql`; DB server tidak perlu diimpor ulang.
+- **Baseline server sebelum rilis ini: 2026-12-16** (`ChartPdf.php` 16 Des 2026 di server);
+  patch kumulatif karena itu aman ditimpa.
+- **Metode yang dipakai 18 Des 2026:** cPanel **File Manager** via browser relay, tanpa SSH —
+  upload patch ke `/home/erdekatala`, Extract ke `/home/erdekatala`, hapus zip.
+  Verifikasi live: hero pratinjau landingpage (`378.190 · 132.030 · 135/135`) dan
+  `/takisung` tanpa gradient.
+- SHA-256 patch: `cf322442989aceae771aef3494d020d4a585831027d5b774d5879ece56f8b38e`
+- SHA-256 full: `c96c6724befc51a628dc43336ffea74cb467162c040c0e3984181e60a41401cc`
+
+### Rilis sebelumnya — 2026-12-09
 
 | Varian | Nama file | Ukuran | Isi |
 |---|---|---|---|
