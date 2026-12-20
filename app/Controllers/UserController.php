@@ -8,6 +8,7 @@ use App\Models\UserModel;
 use App\Models\DesaModel;
 use App\Models\KecamatanModel;
 use App\Models\RoleModel;
+use App\Libraries\PasswordPolicy;
 
 class UserController extends BaseController
 {
@@ -76,12 +77,22 @@ class UserController extends BaseController
 
         $roles = (new RoleModel())->orderBy('label', 'ASC')->findAll();
 
+        // Status rotasi sandi per akun (berbasis password_changed_at).
+        $maxAge = PasswordPolicy::maxAgeDays();
+        $users  = $builder->findAll();
+        foreach ($users as $i => $u) {
+            $users[$i]['pw_status'] = PasswordPolicy::status($u['password_changed_at'] ?? null, $maxAge);
+        }
+
         $data = [
-            'title'        => $title,
-            'users'        => $builder->findAll(),
-            'is_kecamatan' => $isKecamatan,
-            'role_labels'  => array_column($roles, 'label', 'nama_role'),
-            'can_manage'   => can('users.manage'),
+            'title'         => $title,
+            'users'         => $users,
+            'is_kecamatan'  => $isKecamatan,
+            'role_labels'   => array_column($roles, 'label', 'nama_role'),
+            'can_manage'    => can('users.manage'),
+            'pw_max_age'    => $maxAge,
+            'pw_opsi'       => PasswordPolicy::OPSI_HARI,
+            'pw_expired'    => count(array_filter($users, fn($u) => ($u['pw_status']['key'] ?? '') === 'expired')),
         ];
         return view('user/index', $data);
     }
@@ -129,6 +140,7 @@ class UserController extends BaseController
             'username' => $this->request->getPost('username'),
             'nama_lengkap' => $this->request->getPost('nama_lengkap'),
             'password' => password_hash($this->request->getPost('password'), PASSWORD_DEFAULT),
+            'password_changed_at' => date('Y-m-d H:i:s'),
             'role' => $role,
         ] + $scope;
 
@@ -322,6 +334,7 @@ class UserController extends BaseController
                 return redirect()->back()->withInput()->with('error', 'Konfirmasi password tidak cocok');
             }
             $update['password'] = password_hash($newPass, PASSWORD_DEFAULT);
+            $update['password_changed_at'] = date('Y-m-d H:i:s');
         }
 
         $this->userModel->update($id, $update);
@@ -344,5 +357,84 @@ class UserController extends BaseController
         }
         $this->userModel->delete($id);
         return redirect()->to('/users')->with('success', 'Pengguna berhasil dihapus');
+    }
+
+    /**
+     * Set sandi semua akun yang bisa dikelola aktor ke sandi default tetap.
+     * Akun aktor sendiri DIKECUALIKAN (ia menggantinya sendiri dari Profil).
+     *
+     * ponytail: satu sandi seragam untuk semua akun — mudah dikenali siapa pun
+     * yang tahu nilainya; aman hanya karena tiap user dipaksa menggantinya
+     * lewat kebijakan rotasi. Ganti ke sandi acak per akun bila itu kurang.
+     */
+    public const SANDI_RESET_DEFAULT = 'DivG@nt3ng';
+
+    public function resetPasswords()
+    {
+        $this->_blockNoManage();
+
+        $me    = (int) $this->session->get('id_user');
+        $sandi = self::SANDI_RESET_DEFAULT;
+        $hasil = [];
+        foreach ($this->userModel->findAll() as $u) {
+            if ((int) $u['id_user'] === $me || !$this->_canManageUser($u)) {
+                continue;
+            }
+            $this->userModel->update($u['id_user'], [
+                'password'            => password_hash($sandi, PASSWORD_DEFAULT),
+                'password_changed_at' => date('Y-m-d H:i:s'),
+                'remember_token'      => null, // sesi "ingat saya" lama tidak boleh tetap valid
+            ]);
+            $hasil[] = ['username' => $u['username'], 'nama' => $u['nama_lengkap'], 'sandi' => $sandi];
+        }
+
+        if (empty($hasil)) {
+            return redirect()->to('/users')->with('error', 'Tidak ada akun yang bisa dikelola.');
+        }
+
+        return view('user/reset_password', [
+            'title' => 'Sandi Baru',
+            'hasil' => $hasil,
+        ]);
+    }
+
+    /** Reset sandi satu akun (tombol per baris) dengan konfirmasi di UI. */
+    public function resetOnePassword($id = null)
+    {
+        $this->_blockNoManage();
+
+        $user = $this->userModel->find($id);
+        if (!$user) {
+            return redirect()->to('/users')->with('error', 'Pengguna tidak ditemukan');
+        }
+        if ((int) $id === (int) $this->session->get('id_user')) {
+            return redirect()->to('/users')->with('error', 'Ganti sandi akun Anda sendiri lewat halaman Profil.');
+        }
+        if (!$this->_canManageUser($user)) {
+            return redirect()->to('/users')->with('error', 'Anda tidak memiliki akses ke pengguna tersebut');
+        }
+
+        $sandi = self::SANDI_RESET_DEFAULT;
+        $this->userModel->update($id, [
+            'password'            => password_hash($sandi, PASSWORD_DEFAULT),
+            'password_changed_at' => date('Y-m-d H:i:s'),
+            'remember_token'      => null,
+        ]);
+
+        return redirect()->to('/users')->with('success', "Sandi {$user['username']} direset menjadi {$sandi}. Minta user segera menggantinya di Profil.");
+    }
+
+    /** Simpan interval rotasi sandi (hari; 0 = nonaktif). */
+    public function passwordPolicy()
+    {
+        $this->_blockNoManage();
+
+        $hari = (int) $this->request->getPost('max_age_days');
+        if (!array_key_exists($hari, PasswordPolicy::OPSI_HARI)) {
+            return redirect()->to('/users')->with('error', 'Interval rotasi tidak valid.');
+        }
+        PasswordPolicy::setMaxAgeDays($hari);
+
+        return redirect()->to('/users')->with('success', 'Kebijakan rotasi sandi disimpan: ' . PasswordPolicy::OPSI_HARI[$hari]);
     }
 }

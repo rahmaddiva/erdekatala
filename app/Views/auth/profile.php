@@ -249,7 +249,7 @@ $palette = ['#2563eb','#16a34a','#f59e0b','#0d9488','#7c3aed','#dc2626','#0891b2
                                         </form>
                                     </div>
                                     <!-- Ganti Password -->
-                                    <div class="pf-card">
+                                    <div class="pf-card" id="password">
                                         <div class="pf-card-head"><span class="ico" style="background:#d97706;"><i class="fas fa-lock"></i></span> Ganti Password</div>
                                         <form method="post" action="/profile/password">
                                             <?= csrf_field() ?>

@@ -14,6 +14,7 @@ class UserModel extends Model
     protected $allowedFields = [
         'username',
         'password',
+        'password_changed_at',
         'nama_lengkap',
         'role',
         'id_kecamatan',

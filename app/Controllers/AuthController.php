@@ -122,7 +122,7 @@ class AuthController extends BaseController
         $hash = password_hash($new, PASSWORD_DEFAULT);
         // Sesi lama & remember-me tidak boleh tetap valid setelah password berubah.
         // ponytail: sesi user ini saja; untuk logout semua device perlu tabel sesi.
-        $this->userModel->update($id, ['password' => $hash, 'remember_token' => null]);
+        $this->userModel->update($id, ['password' => $hash, 'password_changed_at' => date('Y-m-d H:i:s'), 'remember_token' => null]);
         helper('cookie');
         $this->session->regenerate(true);
 

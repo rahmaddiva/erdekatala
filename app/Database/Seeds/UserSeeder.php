@@ -14,6 +14,7 @@ class UserSeeder extends Seeder
         $db->table('users')->insert([
             'username' => 'admin_dinas',
             'password' => password_hash('password123', PASSWORD_DEFAULT),
+            'password_changed_at' => date('Y-m-d H:i:s'),
             'nama_lengkap' => 'Admin Kabupaten Tanah Laut',
             'role' => 'admin_dinas',
             'id_kecamatan' => null,
@@ -27,6 +28,7 @@ class UserSeeder extends Seeder
             $db->table('users')->insert([
                 'username' => $username,
                 'password' => password_hash('kecamatan123', PASSWORD_DEFAULT),
+                'password_changed_at' => date('Y-m-d H:i:s'),
                 'nama_lengkap' => 'Admin Kec. ' . $kec['nama_kecamatan'],
                 'role' => 'admin_kecamatan',
                 'id_kecamatan' => $kec['id_kecamatan'], // Terikat ke Kecamatan ini
@@ -41,6 +43,7 @@ class UserSeeder extends Seeder
             $db->table('users')->insert([
                 'username' => $username,
                 'password' => password_hash('desa123', PASSWORD_DEFAULT),
+                'password_changed_at' => date('Y-m-d H:i:s'),
                 'nama_lengkap' => 'Admin Desa ' . $desa['nama_desa'],
                 'role' => 'admin_desa',
                 'id_kecamatan' => $desa['id_kecamatan'],

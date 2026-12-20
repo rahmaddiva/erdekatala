@@ -626,6 +626,35 @@
                 });
             <?php endif; ?>
 
+            // Peringatan rotasi sandi (dari BaseController → $pwRotasi).
+            // Kedaluwarsa: modal wajib (hanya tombol ganti). Segera: modal sekali per sesi.
+            <?php $pwR = $pwRotasi ?? ['key' => 'off']; ?>
+            <?php if (in_array($pwR['key'], ['expired', 'soon'], true) && uri_string() !== 'profile'): ?>
+            (function () {
+                var kunci = 'pw_warn_<?= $pwR['key'] ?>_<?= date('Ymd') ?>';
+                var wajib = <?= $pwR['key'] === 'expired' ? 'true' : 'false' ?>;
+                if (!wajib && sessionStorage.getItem(kunci)) { return; }
+                if (!wajib) { sessionStorage.setItem(kunci, '1'); }
+                Swal.fire({
+                    icon: wajib ? 'error' : 'warning',
+                    title: wajib ? 'Sandi Anda sudah kedaluwarsa' : 'Sandi hampir kedaluwarsa',
+                    html: <?= json_encode($pwR['key'] === 'expired'
+                        ? 'Demi keamanan akun, ganti sandi Anda sekarang di halaman Profil.'
+                        : 'Sandi Anda akan kedaluwarsa dalam beberapa hari. Sebaiknya ganti sekarang.') ?>
+                        + '<br><br><small class="text-muted">Setiap ganti sandi, masa berlakunya dimulai ulang.</small>',
+                    showCancelButton: !wajib,
+                    confirmButtonText: 'Ganti sekarang',
+                    cancelButtonText: 'Nanti',
+                    confirmButtonColor: '#d97706',
+                    allowOutsideClick: !wajib,
+                    allowEscapeKey: !wajib,
+                    reverseButtons: true
+                }).then(function (r) {
+                    if (r.isConfirmed) { window.location.href = '<?= site_url('profile') ?>#password'; }
+                });
+            })();
+            <?php endif; ?>
+
             // Konfirmasi logout menggunakan SweetAlert2
             $('.logout-btn').on('click', function (e) {
                 e.preventDefault();

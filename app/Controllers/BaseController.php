@@ -39,7 +39,14 @@ abstract class BaseController extends Controller
         // Caution: Do not edit this line.
         parent::initController($request, $response, $logger);
 
-        // Preload any models, libraries, etc, here.
-        // $this->session = service('session');
+        // Status rotasi sandi user login → modal peringatan di layout utama.
+        // Dihitung sekali di sini agar tersedia di semua halaman ber-layout.
+        $session = session();
+        if ($session->get('logged_in')) {
+            $user = (new \App\Models\UserModel())->find($session->get('id_user'));
+            $max  = \App\Libraries\PasswordPolicy::maxAgeDays();
+            \Config\Services::renderer()
+                ->setData(['pwRotasi' => \App\Libraries\PasswordPolicy::status($user['password_changed_at'] ?? null, $max)], 'raw');
+        }
     }
 }

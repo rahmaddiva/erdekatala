@@ -87,6 +87,9 @@ $routes->post('/users/store', 'UserController::store');
 $routes->get('/users/edit/(:num)', 'UserController::edit/$1');
 $routes->post('/users/update/(:num)', 'UserController::update/$1');
 $routes->post('/users/delete/(:num)', 'UserController::delete/$1');
+$routes->post('/users/reset-passwords', 'UserController::resetPasswords');
+$routes->post('/users/reset-password/(:num)', 'UserController::resetOnePassword/$1');
+$routes->post('/users/password-policy', 'UserController::passwordPolicy');
 
 // Manajemen Role & Permission (admin_dinas)
 $routes->get('/roles', 'RoleController::index');
