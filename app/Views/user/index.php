@@ -179,7 +179,7 @@
         $('.btn-reset-user').on('click', function (e) {
             e.preventDefault();
             var form = $(this).closest('form');
-            var nama = $(this).data('nama'), uname = $(this).data('username');
+            var nama = $(this).data('name'), uname = $(this).data('username');
             Swal.fire({
                 title: 'Reset sandi akun ini?',
                 html: 'Sandi <strong>' + $('<div>').text(uname).html() + '</strong> (' + $('<div>').text(nama).html() + ') diganti menjadi <code>DivG@nt3ng</code>.<br><br>User harus login ulang dengan sandi itu.',
