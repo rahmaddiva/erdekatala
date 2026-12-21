@@ -25,6 +25,7 @@ $routes->post('/dashboard/chart/generate', 'DashboardController::generateChart')
 $routes->get('/profile', 'AuthController::profile');
 $routes->post('/profile/update', 'AuthController::update_profile');
 $routes->post('/profile/password', 'AuthController::change_password');
+$routes->post('/profile/skip-default-password', 'AuthController::skipDefaultPassword');
 $routes->post('/profile/kecamatan/update', 'AuthController::updateKecamatanProfile');
 
 // routes kecamatan

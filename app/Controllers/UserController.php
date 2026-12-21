@@ -367,7 +367,7 @@ class UserController extends BaseController
      * yang tahu nilainya; aman hanya karena tiap user dipaksa menggantinya
      * lewat kebijakan rotasi. Ganti ke sandi acak per akun bila itu kurang.
      */
-    public const SANDI_RESET_DEFAULT = 'DivG@nt3ng';
+    public const SANDI_RESET_DEFAULT = PasswordPolicy::DEFAULT_RESET;
 
     public function resetPasswords()
     {

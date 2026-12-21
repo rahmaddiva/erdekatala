@@ -3,7 +3,6 @@
 namespace App\Controllers;
 
 use App\Controllers\BaseController;
-use CodeIgniter\CodeIgniter;
 
 /**
  * Pembaruan aplikasi ("What's new") — cukup dari kode, tanpa database.
@@ -71,7 +70,7 @@ class PembaruanController extends BaseController
                 'Role dan permission bisa dikelola dari halaman (role kustom, bukan hanya tiga role bawaan).',
                 'Proteksi brute-force login (batas per username+IP dan batas global per username).',
                 'Upload foto kecamatan lewat validasi isi file (SafeImageUpload), bukan hanya ekstensi.',
-                'Pembaruan dependency (CodeIgniter 4.7.6, dompdf 3.1.6, PhpSpreadsheet 5.11.0).',
+                'Pembaruan dependency (dompdf 3.1.6, PhpSpreadsheet 5.11.0).',
             ],
         ],
         [
@@ -128,7 +127,6 @@ class PembaruanController extends BaseController
         return view('pembaruan/index', [
             'title'           => 'Pembaruan Aplikasi',
             'versi'           => self::VERSI,
-            'ciVersion'       => CodeIgniter::CI_VERSION,
             'phpVersion'      => PHP_VERSION,
             'rilis'           => $rilis,
             'rilisTerbaru'    => $rilis[0]['tanggal_label'] ?? '-',

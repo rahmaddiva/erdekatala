@@ -9,6 +9,7 @@ use App\Models\NotifikasiModel;
 use App\Models\KecamatanModel;
 use App\Models\LaporanAgregatModel;
 use App\Libraries\LoginThrottle;
+use App\Libraries\PasswordPolicy;
 use App\Libraries\SafeImageUpload;
 class AuthController extends BaseController
 {
@@ -125,10 +126,19 @@ class AuthController extends BaseController
         $this->userModel->update($id, ['password' => $hash, 'password_changed_at' => date('Y-m-d H:i:s'), 'remember_token' => null]);
         helper('cookie');
         $this->session->regenerate(true);
+        $this->session->remove('pw_default');
 
         return redirect()->to('/profile')
             ->deleteCookie('remember_token')
             ->with('success', 'Password berhasil diubah');
+    }
+
+    /** User memilih lanjut dengan sandi default untuk sesi ini. */
+    public function skipDefaultPassword()
+    {
+        $this->session->remove('pw_default');
+
+        return redirect()->back();
     }
 
     public function updateKecamatanProfile()
@@ -245,6 +255,7 @@ class AuthController extends BaseController
                 'username'     => $user['username'],
                 'role'         => $user['role'],
                 'logged_in'    => true,
+                'pw_default'   => password_verify(PasswordPolicy::DEFAULT_RESET, $user['password']),
             ]);
 
             // "Ingat Saya": simpan token di cookie selama 30 hari.

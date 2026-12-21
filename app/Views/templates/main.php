@@ -629,7 +629,7 @@
             // Peringatan rotasi sandi (dari BaseController → $pwRotasi).
             // Kedaluwarsa: modal wajib (hanya tombol ganti). Segera: modal sekali per sesi.
             <?php $pwR = $pwRotasi ?? ['key' => 'off']; ?>
-            <?php if (in_array($pwR['key'], ['expired', 'soon'], true) && uri_string() !== 'profile'): ?>
+            <?php if (in_array($pwR['key'], ['expired', 'soon'], true) && uri_string() !== 'profile' && !session()->get('pw_default')): ?>
             (function () {
                 var kunci = 'pw_warn_<?= $pwR['key'] ?>_<?= date('Ymd') ?>';
                 var wajib = <?= $pwR['key'] === 'expired' ? 'true' : 'false' ?>;
@@ -651,6 +651,39 @@
                     reverseButtons: true
                 }).then(function (r) {
                     if (r.isConfirmed) { window.location.href = '<?= site_url('profile') ?>#password'; }
+                });
+            })();
+            <?php endif; ?>
+
+            // Sandi default (hasil reset admin): minta ganti atau lanjut untuk sesi ini.
+            <?php if (session()->get('pw_default') && uri_string() !== 'profile'): ?>
+            (function () {
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Perbarui Password Anda',
+                    html: 'Anda masih menggunakan password default <code><?= esc(\App\Libraries\PasswordPolicy::DEFAULT_RESET) ?></code>.<br>Demi keamanan akun, segera ganti password Anda.',
+                    showCancelButton: true,
+                    confirmButtonText: 'Ganti Password',
+                    cancelButtonText: 'Lanjut dengan password ini',
+                    confirmButtonColor: '#3085d6',
+                    reverseButtons: true,
+                    allowOutsideClick: false,
+                    allowEscapeKey: false
+                }).then(function (r) {
+                    if (r.isConfirmed) {
+                        window.location.href = '<?= site_url('profile') ?>#password';
+                        return;
+                    }
+                    var form = document.createElement('form');
+                    form.method = 'POST';
+                    form.action = '<?= site_url('profile/skip-default-password') ?>';
+                    var inp = document.createElement('input');
+                    inp.type = 'hidden';
+                    inp.name = '<?= csrf_token() ?>';
+                    inp.value = '<?= csrf_hash() ?>';
+                    form.appendChild(inp);
+                    document.body.appendChild(form);
+                    form.submit();
                 });
             })();
             <?php endif; ?>

@@ -13,6 +13,9 @@ final class PasswordPolicy
     /** Batas umur sandi default (hari). Bisa diubah admin di /users. */
     public const DEFAULT_HARI = 90;
 
+    /** Sandi default setelah reset massal/per akun oleh admin. */
+    public const DEFAULT_RESET = 'DivG@nt3ng';
+
     /** Pilihan interval yang disediakan di UI. */
     public const OPSI_HARI = [30 => '1 bulan', 60 => '2 bulan', 90 => '3 bulan', 180 => '6 bulan', 0 => 'Nonaktif'];
 

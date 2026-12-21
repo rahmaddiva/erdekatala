@@ -66,7 +66,6 @@
                 <div class="pb-meta">
                     <span class="chip"><i class="fas fa-layer-group"></i> <?= (int) $totalRilis ?> rilis tercatat</span>
                     <span class="chip"><i class="fas fa-list-check"></i> <?= (int) $totalPerubahan ?> perubahan</span>
-                    <span class="chip"><i class="fas fa-fire"></i> CodeIgniter <?= esc($ciVersion) ?></span>
                     <span class="chip"><i class="fab fa-php"></i> PHP <?= esc($phpVersion) ?></span>
                 </div>
             </div>
@@ -92,12 +91,6 @@
                     </div>
                 <?php endforeach; ?>
             </div>
-
-            <p class="mt-3 mb-0" style="font-size:.78rem;color:var(--ux-muted);">
-                <i class="fas fa-info-circle mr-1"></i>
-                Riwayat ini ditulis di kode (<code>app/Controllers/PembaruanController.php</code>), bukan dari database.
-                Setiap rilis baru: tambah satu entri di <code>RILIS</code> dan naikkan <code>VERSI</code>.
-            </p>
 
         </div>
     </section>
