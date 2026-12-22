@@ -121,11 +121,12 @@ class AuthController extends BaseController
         }
 
         $hash = password_hash($new, PASSWORD_DEFAULT);
+        $now = date('Y-m-d H:i:s');
         // Sesi lama & remember-me tidak boleh tetap valid setelah password berubah.
-        // ponytail: sesi user ini saja; untuk logout semua device perlu tabel sesi.
-        $this->userModel->update($id, ['password' => $hash, 'password_changed_at' => date('Y-m-d H:i:s'), 'remember_token' => null]);
+        $this->userModel->update($id, ['password' => $hash, 'password_changed_at' => $now, 'remember_token' => null]);
         helper('cookie');
         $this->session->regenerate(true);
+        $this->session->set('pw_changed', $now);
         $this->session->remove('pw_default');
 
         return redirect()->to('/profile')
@@ -256,6 +257,7 @@ class AuthController extends BaseController
                 'role'         => $user['role'],
                 'logged_in'    => true,
                 'pw_default'   => password_verify(PasswordPolicy::DEFAULT_RESET, $user['password']),
+                'pw_changed'   => $user['password_changed_at'] ?? null,
             ]);
 
             // "Ingat Saya": simpan token di cookie selama 30 hari.

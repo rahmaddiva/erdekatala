@@ -14,7 +14,7 @@ use App\Controllers\BaseController;
 class PembaruanController extends BaseController
 {
     /** Nomor versi aplikasi yang tampil di halaman. Naikkan saat rilis. */
-    public const VERSI = '1.18.0';
+    public const VERSI = '1.19.0';
 
     /**
      * Riwayat rilis, terbaru di atas. Format per entri:
@@ -22,6 +22,25 @@ class PembaruanController extends BaseController
      * 'items'   => list<string> (1 item = 1 perubahan yang bisa dibaca pengguna).
      */
     public const RILIS = [
+        [
+            'tanggal'  => '2026-12-22',
+            'judul'    => 'Salin data laporan tidak mengambil periode mendatang',
+            'kategori' => 'perbaikan',
+            'items'    => [
+                'Tombol salin data bulan sebelumnya kini hanya mengambil laporan sebelum periode yang dipilih, bukan periode yang lebih baru.',
+            ],
+        ],
+        [
+            'tanggal'  => '2026-12-22',
+            'judul'    => 'Keamanan sandi akun',
+            'kategori' => 'keamanan',
+            'items'    => [
+                'Modal perbarui password setelah login bila sandi masih default (DivG@nt3ng): ganti sekarang atau lanjut untuk sesi ini.',
+                'Kebijakan rotasi sandi berkala (1/2/3/6 bulan) serta reset sandi massal dan per akun dari halaman Pengguna.',
+                'Mengubah sandi otomatis mengakhiri sesi aktif di perangkat lain.',
+                'Kredit pengembang di footer: Development by Divcoding (rahmaddivasm.my.id).',
+            ],
+        ],
         [
             'tanggal'  => '2026-12-19',
             'judul'    => 'Menu Pembaruan Aplikasi',

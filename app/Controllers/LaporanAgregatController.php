@@ -599,10 +599,20 @@ class LaporanAgregatController extends BaseController
                 ->first();
         }
 
-        // Fallback: ambil record terbaru (backward-compat tombol manual)
+        // Fallback: ambil record terbaru sebelum periode yang dipilih.
+        // Bila periode tidak diberikan (tombol manual), ambil record terbaru apa pun.
         if (!$lastData) {
-            $lastData = $this->laporanModel
-                ->where('id_desa', $id_desa)
+            $builder = $this->laporanModel->where('id_desa', $id_desa);
+            if ($bulan && $tahun) {
+                $builder->groupStart()
+                    ->where('tahun <', $tahun)
+                    ->orGroupStart()
+                    ->where('tahun', $tahun)
+                    ->where('bulan <', $bulan)
+                    ->groupEnd()
+                    ->groupEnd();
+            }
+            $lastData = $builder
                 ->orderBy('tahun', 'DESC')
                 ->orderBy('bulan', 'DESC')
                 ->first();

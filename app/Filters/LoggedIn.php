@@ -14,6 +14,17 @@ class LoggedIn implements FilterInterface
         $session = \Config\Services::session();
 
         if ($session->get('logged_in')) {
+            // Sesi dari perangkat lain tidak boleh tetap hidup setelah sandi diubah.
+            $user = (new UserModel())->find($session->get('id_user'));
+            $sessChanged = $session->get('pw_changed');
+            if (!$user || ($sessChanged !== null && $sessChanged !== ($user['password_changed_at'] ?? null))) {
+                $session->remove(['id_user', 'id_kecamatan', 'id_desa', 'nama_lengkap', 'username', 'role', 'logged_in', 'pw_default', 'pw_changed']);
+                $session->regenerate(true);
+                helper('cookie');
+                return redirect()->to('/login')
+                    ->deleteCookie('remember_token')
+                    ->with('error', 'Sesi Anda berakhir karena kata sandi telah diubah. Silakan login kembali.');
+            }
             return;
         }
 
@@ -35,6 +46,8 @@ class LoggedIn implements FilterInterface
                     'username'     => $user['username'],
                     'role'         => $user['role'],
                     'logged_in'    => true,
+                    'pw_default'   => password_verify(\App\Libraries\PasswordPolicy::DEFAULT_RESET, $user['password']),
+                    'pw_changed'   => $user['password_changed_at'] ?? null,
                 ]);
                 return;
             }
