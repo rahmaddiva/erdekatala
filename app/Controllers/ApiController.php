@@ -443,7 +443,7 @@ class ApiController extends BaseController
     public function bkkbnDallap()
     {
         $tahun = filter_var($this->request->getGet('tahun') ?? 2026, FILTER_VALIDATE_INT, ['options' => ['min_range' => 2000, 'max_range' => 2100]]);
-        $bulan = filter_var($this->request->getGet('bulan') ?? 8, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 12]]);
+        $bulan = filter_var($this->request->getGet('bulan') ?? (int) date('n'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 12]]);
         if (!$tahun || !$bulan) {
             return $this->json(['status' => 'error', 'message' => 'Parameter tahun (2000-2100) dan bulan (1-12) harus valid.'], 422);
         }
@@ -469,7 +469,7 @@ class ApiController extends BaseController
         }
         $reportName = $report === 'TABEL1' ? 'Tabel1' : 'Tabel21';
         $tahun = filter_var($this->request->getGet('tahun') ?? 2026, FILTER_VALIDATE_INT, ['options' => ['min_range' => 2000, 'max_range' => 2100]]);
-        $bulan = filter_var($this->request->getGet('bulan') ?? 8, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 12]]);
+        $bulan = filter_var($this->request->getGet('bulan') ?? (int) date('n'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 12]]);
         if (!$tahun || !$bulan) {
             return $this->json(['status' => 'error', 'message' => 'Parameter tahun (2000-2100) dan bulan (1-12) harus valid.'], 422);
         }

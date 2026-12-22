@@ -273,8 +273,9 @@ trait BkkbnMirror
      *              'Tabel21' = Jumlah Pelayanan Peserta KB Baru per Metode Kontrasepsi.
      * Cache file 30 menit per reportName. Bulan 1-12, tahun 4 digit.
      */
-    private function fetchYankbReportInternal(string $reportName, int $tahun = 2026, int $bulan = 8): array
+    private function fetchYankbReportInternal(string $reportName, int $tahun = 2026, ?int $bulan = null): array
     {
+        $bulan ??= (int) date('n');
         $cacheKey  = $reportName . '_' . $tahun . '_' . str_pad((string) $bulan, 2, '0', STR_PAD_LEFT);
         $cacheFile = WRITEPATH . 'cache/yankb_' . $cacheKey . '.html';
         $ttl = 1800; // 30 menit
@@ -367,8 +368,9 @@ trait BkkbnMirror
      * (report, level, bulan). Return ['defs','rows','updated_at','error'];
      * rows = [['nama'=>..., 'kode'=>..., 'qty'=>[reportName=>int|null]]].
      */
-    private function fetchDallapMatrixInternal(int $tahun = 2026, int $bulan = 8, ?int $idKecamatanBkkbn = null, ?string $namaKecamatan = null): array
+    private function fetchDallapMatrixInternal(int $tahun = 2026, ?int $bulan = null, ?int $idKecamatanBkkbn = null, ?string $namaKecamatan = null): array
     {
+        $bulan ??= (int) date('n');
         $defs = $this->dallapReports();
         $qty = [];
         $kode = [];

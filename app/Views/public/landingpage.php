@@ -117,14 +117,14 @@ $krsFmt = static function ($v) use ($krsNum): string {
     return number_format($krsNum($v), 0, ',', '.');
 };
 // YanKB: bulan terpilih (1-12) + nama bulan Indonesia
-$yankbBulan  = (int) ($yankbBulan ?? 8);
+$yankbBulan  = (int) ($yankbBulan ?? date('n'));
 $yankbTahun  = (int) ($yankbTahun ?? 2026);
 $bulanNama = [
     1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
     5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus',
     9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember',
 ];
-$yankbBulanNama = $bulanNama[$yankbBulan] ?? 'Agustus';
+$yankbBulanNama = $bulanNama[$yankbBulan] ?? $bulanNama[(int) date('n')];
 
 /* ===== Badge & label cache BKKBN =====
  * "LIVE MIRROR" hanya boleh muncul bila data benar-benar segar (≤ 30 menit
@@ -3580,7 +3580,7 @@ $renderYankbTable = static function (array $data): string {
 
         // ===== PUS & KB Aktif: expand desa per kecamatan (reuse getDallapDesa, 2 kolom) =====
         const pkbCols = ['Tabel10', 'Tabel11'];
-        const pkbBulan = new URLSearchParams(window.location.search).get('bulan') || '<?= (int)($yankbBulan ?? 8) ?>';
+        const pkbBulan = new URLSearchParams(window.location.search).get('bulan') || '<?= (int)($yankbBulan ?? date('n')) ?>';
         document.querySelectorAll('#puskb-tree .krs-toggle[data-role="pkb"]').forEach(btn => {
             btn.addEventListener('click', async function () {
                 const slug = this.dataset.slug;

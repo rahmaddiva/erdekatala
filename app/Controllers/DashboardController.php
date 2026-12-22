@@ -283,7 +283,7 @@ class DashboardController extends BaseController
         if ($idBkkbn === null) {
             return null;
         }
-        $data = $svc->fetchDallapMatrixKecamatan(2026, 8, $idBkkbn, $namaKec); // bulan default warmup
+        $data = $svc->fetchDallapMatrixKecamatan(2026, (int) date('n'), $idBkkbn, $namaKec); // mengikuti bulan berjalan
         foreach ($data['rows'] ?? [] as $r) {
             if (strcasecmp(trim((string) ($r['nama'] ?? '')), $namaDesa) === 0) {
                 return ['row' => $r, 'updated_at' => $data['updated_at'] ?? null];

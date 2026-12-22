@@ -271,10 +271,11 @@ class PublicController extends BaseController
         $krs = $this->buildKrsTree(2026, $id_kecamatan_filter);
 
         // Cakupan Laporan Tempat Pelayanan KB (Tabel1) + Jumlah Pelayanan Peserta KB Baru (Tabel21)
-        // Filter bulan via ?bulan=1..12 (default Agustus)
-        $yankbBulan = (int) ($this->request->getGet('bulan') ?? 8);
+        // Filter bulan via ?bulan=1..12 (default bulan berjalan)
+        $bulanNow = (int) date('n');
+        $yankbBulan = (int) ($this->request->getGet('bulan') ?? $bulanNow);
         if ($yankbBulan < 1 || $yankbBulan > 12) {
-            $yankbBulan = 8;
+            $yankbBulan = $bulanNow;
         }
         $yankb   = $this->fetchYankbReportInternal('Tabel1', 2026, $yankbBulan);
         $yankb21 = $this->fetchYankbReportInternal('Tabel21', 2026, $yankbBulan);
@@ -461,9 +462,10 @@ class PublicController extends BaseController
         if (!$bkkbnId) {
             return $this->response->setStatusCode(400)->setJSON(['error' => 'kecamatan tidak punya id BKKBN', 'rows' => []]);
         }
-        $bulan = (int) ($this->request->getGet('bulan') ?? 8);
+        $bulanNow = (int) date('n');
+        $bulan = (int) ($this->request->getGet('bulan') ?? $bulanNow);
         if ($bulan < 1 || $bulan > 12) {
-            $bulan = 8;
+            $bulan = $bulanNow;
         }
         $m = $this->fetchDallapMatrixInternal(2026, $bulan, $bkkbnId, $namaKec['nama_kecamatan']);
         return $this->response->setJSON([

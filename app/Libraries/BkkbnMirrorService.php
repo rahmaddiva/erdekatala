@@ -35,13 +35,13 @@ class BkkbnMirrorService
     }
 
     /** Laporan YanKB. $reportName: Tabel1 | Tabel21. */
-    public function fetchYankbReport(string $reportName, int $tahun = 2026, int $bulan = 8): array
+    public function fetchYankbReport(string $reportName, int $tahun = 2026, ?int $bulan = null): array
     {
         return $this->fetchYankbReportInternal($reportName, $tahun, $bulan);
     }
 
     /** Matriks Rekap Bangga Kencana (Dallap) level kabupaten. */
-    public function fetchDallapMatrix(int $tahun = 2026, int $bulan = 8): array
+    public function fetchDallapMatrix(int $tahun = 2026, ?int $bulan = null): array
     {
         return $this->fetchDallapMatrixInternal($tahun, $bulan);
     }

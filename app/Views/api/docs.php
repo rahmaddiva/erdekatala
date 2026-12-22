@@ -559,7 +559,7 @@
                     security: [{ BearerAuth: [] }],
                     parameters: [
                         { name: "tahun", in: "query", schema: { type: "integer", minimum: 2000, maximum: 2100, default: 2026 }, description: "Tahun (2000-2100)" },
-                        { name: "bulan", in: "query", schema: { type: "integer", minimum: 1, maximum: 12, default: 8 }, description: "Bulan (1-12)" }
+                        { name: "bulan", in: "query", schema: { type: "integer", minimum: 1, maximum: 12 }, description: "Bulan (1-12); default bulan berjalan" }
                     ],
                     responses: {
                         "200": {
@@ -581,7 +581,7 @@
                     parameters: [
                         { name: "report", in: "query", required: true, schema: { type: "string", enum: ["Tabel1", "Tabel21"] }, description: "Nama laporan (wajib, case-insensitive): Tabel1 = cakupan tempat pelayanan KB; Tabel21 = peserta KB baru per metode" },
                         { name: "tahun", in: "query", schema: { type: "integer", minimum: 2000, maximum: 2100, default: 2026 }, description: "Tahun (2000-2100)" },
-                        { name: "bulan", in: "query", schema: { type: "integer", minimum: 1, maximum: 12, default: 8 }, description: "Bulan (1-12)" }
+                        { name: "bulan", in: "query", schema: { type: "integer", minimum: 1, maximum: 12 }, description: "Bulan (1-12); default bulan berjalan" }
                     ],
                     responses: {
                         "200": {

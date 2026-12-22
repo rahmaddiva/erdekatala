@@ -57,7 +57,7 @@ class BkkbnWarmup extends BaseCommand
     public function run(array $params)
     {
         $tahun = (int) ($this->opsi('tahun') ?: 2026);
-        $bulan = (int) ($this->opsi('bulan') ?: 8);
+        $bulan = (int) ($this->opsi('bulan') ?: (int) date('n'));
         $only  = (string) ($this->opsi('only') ?: 'all');
 
         if ($bulan < 1 || $bulan > 12) {
