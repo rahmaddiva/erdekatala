@@ -361,16 +361,15 @@ class BkkbnWarmup extends BaseCommand
     }
 
     /**
-     * Set mtime seluruh cache KRS ke 0 supaya TTL 30 menit dianggap kedaluwarsa
-     * dan fetch benar-benar dijalankan. Kalau tidak, warm-up hanya akan
-     * membaca cache (yang basi) tanpa menarik data baru.
+     * Mundurkan mtime cache sedikit melewati TTL 30 menit supaya fetch benar-benar
+     * dijalankan. Sengaja TIDAK ke 0: request web menampilkan mtime sebagai
+     * "cache per …", jadi selama warm-up pengunjung akan melihat tahun 1970.
+     *
+     * @return array<string, array{0:int,1:int}> file => [mtime asli, mtime mundur]
      */
     private function rewindTime(int $tahun, string $only, int $bulan, array $kecTargets = []): array
     {
         // HANYA file yang benar-benar akan di-refresh oleh perintah ini.
-        // Sengaja sempit: menyentuh file lain (mis. Dallap per-kecamatan yang
-        // tak pernah di-refresh di sini) akan meninggalkannya bertimestamp 1970
-        // bila fetch gagal — umurnya jadi menyesatkan dan tidak bisa dipulihkan.
         $files = [];
         if ($only === 'all' || $only === 'krs') {
             $files = array_merge($files, glob(WRITEPATH . 'cache/krs_monitoring_' . $tahun . '*.json') ?: []);
@@ -397,35 +396,30 @@ class BkkbnWarmup extends BaseCommand
             }
         }
 
+        $mundur = time() - 1801;
         $asli = [];
         foreach ($files as $f) {
-            if (!is_file($f)) {
-                continue;   // belum ada cache: tidak ada yang perlu disentuh
+            // Belum ada, atau sudah kedaluwarsa: tidak perlu disentuh.
+            if (!is_file($f) || ($mtime = (int) filemtime($f)) <= $mundur) {
+                continue;
             }
-            $asli[$f] = (int) filemtime($f);
-            @touch($f, 1);
+            $asli[$f] = [$mtime, $mundur];
+            @touch($f, $mundur);
         }
 
         return $asli;
     }
 
     /**
-     * Kembalikan mtime asli untuk cache yang GAGAL di-refresh.
-     *
-     * rewindTime() menandai mtime=1 agar TTL 30 menit dianggap kedaluwarsa.
-     * Bila fetch-nya lalu gagal, file tetap bertimestamp 1970: isinya masih
-     * benar (fallback basi) tapi umurnya menyesatkan dan TTL selamanya
-     * dianggap lewat. Mtime asli dikembalikan supaya umur tetap jujur.
+     * Kembalikan mtime asli untuk cache yang GAGAL di-refresh (mtime masih
+     * sama dengan nilai mundur dari rewindTime()) supaya umurnya tetap jujur.
      */
     private function pulihkanMtime(array $asli): int
     {
         clearstatcache();
         $dipulihkan = 0;
-        foreach ($asli as $f => $mtime) {
-            if (!is_file($f)) {
-                continue;
-            }
-            if (filemtime($f) <= 1) {
+        foreach ($asli as $f => [$mtime, $mundur]) {
+            if (is_file($f) && filemtime($f) === $mundur) {
                 @touch($f, $mtime);
                 $dipulihkan++;
             }

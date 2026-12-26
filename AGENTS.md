@@ -2,9 +2,9 @@
 
 Dokumen ini menjelaskan konteks lengkap project Erdekatala untuk model AI atau agent yang bekerja di repository ini.
 
-> **Status (2026-12-26):** versi aplikasi **1.19.1**
+> **Status (2026-12-26):** versi aplikasi **1.19.2**
 > (`PembaruanController::VERSI`). Rilis terakhir: tahun BKKBN mengikuti periode
-> berjalan; sebelumnya rotasi/reset sandi dan
+> berjalan, perbaikan tanggal cache saat warmup, cron warmup di produksi; sebelumnya rotasi/reset sandi dan
 > logout sesi lain. Riwayat rilis ada di `PembaruanController::RILIS`; panduan deploy di `DEPLOY.md`.
 >
 > **Dokumen lama:** `docs/HANDOFF.md`, `docs/superpowers/**`, dan `docs/research-map-geojson.md`

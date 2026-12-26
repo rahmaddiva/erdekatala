@@ -93,4 +93,32 @@ final class BkkbnWarmupTest extends CIUnitTestCase
         $this->assertCount(11, array_unique(array_slice($terpilih, 0, 11)));
         $this->assertSame($terpilih[0], $terpilih[11]);
     }
+
+    public function testRewindTidakMenampilkan1970DanMemulihkanYangGagal(): void
+    {
+        $gagal  = WRITEPATH . 'cache/yankb_Tabel1_2096_05.html';
+        $sukses = WRITEPATH . 'cache/yankb_Tabel21_2096_05.html';
+        $asli   = time() - 600;
+        foreach ([$gagal, $sukses] as $f) {
+            file_put_contents($f, 'x');
+            touch($f, $asli);
+        }
+
+        try {
+            $mtime = $this->panggil('rewindTime', [2096, 'yankb', 5]);
+            clearstatcache();
+            $umur = time() - filemtime($gagal);
+            $this->assertGreaterThanOrEqual(1800, $umur, 'harus dianggap kedaluwarsa');
+            $this->assertLessThan(1900, $umur, 'tanggal tampil tidak boleh melompat ke masa lampau');
+
+            touch($sukses); // fetch berhasil menulis ulang file
+            $this->assertSame(1, $this->panggil('pulihkanMtime', [$mtime]));
+            clearstatcache();
+            $this->assertSame($asli, filemtime($gagal));
+            $this->assertGreaterThan($asli, filemtime($sukses));
+        } finally {
+            @unlink($gagal);
+            @unlink($sukses);
+        }
+    }
 }
