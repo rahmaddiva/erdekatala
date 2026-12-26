@@ -2,11 +2,14 @@
 
 Dokumen ini menjelaskan konteks lengkap project Erdekatala untuk model AI atau agent yang bekerja di repository ini.
 
-> **Status sesi terakhir (2026-10-13):** ringkasan kerja & langkah lanjutan ada di
-> [`docs/HANDOFF.md`](docs/HANDOFF.md) — baca itu dulu sebelum melanjutkan.
-> Ringkasan: seeder laporan desa kini MIRROR snapshot Dukcapil; fix peta halaman
-> kecamatan; paket deploy cPanel (`erdekatala-deploy-2026-10-13.zip` &
-> `ci4_core-deploy-2026-10-13.zip`) + panduan `DEPLOY.md`.
+> **Status (2026-12-26):** versi aplikasi **1.19.1**
+> (`PembaruanController::VERSI`). Rilis terakhir: tahun BKKBN mengikuti periode
+> berjalan; sebelumnya rotasi/reset sandi dan
+> logout sesi lain. Riwayat rilis ada di `PembaruanController::RILIS`; panduan deploy di `DEPLOY.md`.
+>
+> **Dokumen lama:** `docs/HANDOFF.md`, `docs/superpowers/**`, dan `docs/research-map-geojson.md`
+> yang masih dirujuk di bawah sudah dihapus di commit `be9844e` — baca lewat
+> `git show be9844e^:<path>`.
 
 ---
 
@@ -22,7 +25,7 @@ Nama "Erdekatala" berasal dari singkatan Elektronik Rumah Data Kependudukan Tana
 
 |Layer|Teknologi|
 |---|---|
-|Framework|CodeIgniter 4 (PHP 8.1+)|
+|Framework|CodeIgniter **4.7.6** (PHP **>= 8.3**, dipaksa `vendor/composer/platform_check.php`)|
 |Database|MySQL, driver MySQLi|
 |Frontend|AdminLTE 3 (dark mode), Bootstrap 4, jQuery|
 |Chart|ZingChart v2.9.16|
@@ -43,16 +46,19 @@ erdekatala/
 │   │   └── Filters.php         # Filter autentikasi + pengecualian
 │   ├── Controllers/
 │   │   ├── AuthController.php          # Login, logout, profile, remember me
-│   │   ├── DashboardController.php     # Dashboard statistik + AJAX dropdown
+│   │   ├── DashboardController.php     # Dashboard statistik + AJAX dropdown + chart PDF
 │   │   ├── KecamatanController.php     # CRUD kecamatan + profil publik (admin_dinas only)
 │   │   ├── DesaController.php          # CRUD desa (admin_dinas only)
 │   │   ├── DusunController.php         # CRUD dusun (admin_dinas only)
 │   │   ├── RtController.php            # CRUD RT (admin_dinas only)
-│   │   ├── UserController.php          # CRUD user (admin_dinas; admin_kecamatan lihat saja)
+│   │   ├── UserController.php          # CRUD user, reset sandi, kebijakan rotasi
 │   │   ├── LaporanAgregatController.php # Laporan: index/create/edit/delete/export/riwayat/aktivitas
 │   │   ├── DataTabelController.php     # Halaman Data Tabel semua laporan (per role)
 │   │   ├── NotifikasiController.php    # Bell notifikasi (list/read/read_all/delete)
 │   │   ├── PublicController.php        # Landing page, halaman per kecamatan, KRS BKKBN
+│   │   ├── BkkbnMirror.php             # Trait mirror + cache data SIGA BKKBN
+│   │   ├── RoleController.php          # CRUD role & permission
+│   │   ├── PembaruanController.php     # "Pembaruan Aplikasi" (VERSI + RILIS di kode)
 │   │   ├── ApiController.php           # Endpoint data v1
 │   │   ├── ApiDocsController.php       # Swagger UI + form registrasi + guide
 │   │   └── ApiKeyAdminController.php   # Manajemen key oleh admin_dinas
@@ -70,7 +76,7 @@ erdekatala/
 │   │   ├── LoggedIn.php           # Guard: session logged_in + auto-login remember_token
 │   │   └── ApiKeyAuth.php         # Validasi API key, cek limit, increment counter
 │   ├── Database/
-│   │   ├── Migrations/            # 16 migration file (lihat daftar di bawah)
+│   │   ├── Migrations/            # lihat daftar di bawah
 │   │   └── Seeds/
 │   │       ├── DatabaseSeeder.php       # Entry point: panggil semua seeder
 │   │       ├── WilayahSeeder.php        # 11 kecamatan + desa Tanah Laut
@@ -78,6 +84,11 @@ erdekatala/
 │   │       ├── RtSeeder.php             # 3 RT per dusun
 │   │       ├── UserSeeder.php           # admin_dinas, admin_kecamatan, admin_desa
 │   │       └── LaporanAgregatSeeder.php # Data dummy laporan per desa
+│   ├── Commands/              # BkkbnWarmup, DukcapilImport, PrepareGeojson
+│   ├── Libraries/             # PasswordPolicy, LoginThrottle, Permissions, ChartPdf,
+│   │                          #   BkkbnMirrorService, DukcapilMapping, DataTabelScope,
+│   │                          #   LaporanConsistency, SafeImageUpload
+│   ├── Helpers/               # permission_helper.php (can, role_scope)
 │   └── Views/
 │       ├── templates/           # main.php, navbar, sidebar, footer
 │       ├── auth/                # login.php (remember me), profile.php
@@ -95,10 +106,10 @@ erdekatala/
 │       ├── desa/, dusun/, rt/   # CRUD views
 │       ├── user/                # CRUD views user
 │       ├── api/                 # docs.php (Swagger), guide.php, register.php, admin_keys.php, admin_create_key.php
+│       ├── role/, pembaruan/    # Manajemen role, riwayat rilis
 │       └── public/              # landingpage.php, kecamatan.php
-└── .claude/
-    ├── agents/php-pro.md        # Agent spec untuk PHP 8.3+
-    └── skills/code-reviewer/    # Script code review Python
+├── tests/unit/              # PHPUnit (lihat butir #21)
+└── docs/analisis/           # hasil analisis + chart per wilayah
 ```
 
 ---
@@ -142,6 +153,7 @@ Selain kolom dasar, tabel ini memiliki kolom profil untuk halaman publik per kec
 |role|VARCHAR(50): nama role di tabel `roles` (default sistem: admin_dinas, admin_kecamatan, admin_desa; role kustom didukung)|
 |id_kecamatan|FK nullable (untuk admin_kecamatan)|
 |id_desa|FK nullable (untuk admin_desa)|
+|password_changed_at|DATETIME nullable; dasar hitung rotasi sandi (lihat "Sandi: Rotasi & Reset")|
 
 ### Tabel `laporan_agregat` (kolom utama)
 
@@ -228,14 +240,22 @@ Sesi menyimpan: `id_user`, `id_kecamatan`, `id_desa`, `role`, `nama_lengkap`, `u
 - Halaman `/roles` (hanya `roles.manage` + scope dinas) untuk CRUD role dan centang permission per fitur. Role sistem tidak bisa dihapus / diganti scope; role yang masih dipakai tidak bisa dihapus.
 - Gate fitur dilakukan di controller (`can(...)`) dan sidebar; **scope data tetap dari `roles.scope`**, bukan dari nama role. Menambah fitur baru = tambah key di `Permissions::GROUPS` + panggil `can()` di controller/view.
 
-Semua route kecuali `/`, `/login`, `/proses_login`, `/public/*`, `/getDesaByKecamatan*`, `assets/*`, `api/*`, dan halaman slug kecamatan diproteksi filter `LoggedIn` (lihat `Filters.php`).
+Semua route kecuali `/`, `/login`, `/proses_login`, `/public/*`, `/getDesaByKecamatan/*`, `/getDallapDesa/*`, `assets/*`, `favicon.ico`, `api/*`, dan halaman slug kecamatan diproteksi filter `LoggedIn` (lihat `Filters.php`).
 
 ### Fitur Remember Me
 
 - Checkbox "Ingat Saya" di halaman login (`name="remember"`).
 - Saat login: simpan `remember_token` (64 hex) di tabel `users` + cookie `remember_token` 30 hari (httpOnly, secure).
 - Filter `LoggedIn` melakukan auto-login via cookie jika session kosong.
-- Dihapus saat logout.
+- Dihapus saat logout, saat ganti sandi, dan saat reset sandi oleh admin.
+
+### Sandi: Rotasi & Reset (2026-12-22)
+
+- Kebijakan di `App\Libraries\PasswordPolicy`; umur maksimum disimpan di tabel `settings` (`key`, `value`, `updated_at`), key `password_max_age_days` (30/60/90/180 hari, 0 = nonaktif; default 90).
+- Admin (`users.manage`) mengatur interval dan mereset sandi massal/per akun di `/users`. Akun aktor sendiri dikecualikan. Semua akun yang direset mendapat **satu sandi seragam** `PasswordPolicy::DEFAULT_RESET`.
+- Login dengan sandi default → modal "ganti sekarang / lanjut dengan password ini" (`templates/main.php`, `POST /profile/skip-default-password`).
+- **Batasan:** kedua modal (sandi default & kedaluwarsa) hanya JavaScript. Modal default **bisa dilewati**; modal kedaluwarsa tidak punya tombol lewati tetapi **tidak ditegakkan di server** (filter `LoggedIn` tidak memeriksa `isExpired()`).
+- Filter `LoggedIn` membandingkan `session('pw_changed')` dengan `users.password_changed_at`: sandi berubah (ganti/reset/edit) → sesi di perangkat lain diakhiri. Setiap jalur yang mengubah sandi **wajib** mengisi `password_changed_at`.
 
 ### Notifikasi Pengingat Laporan
 
@@ -254,22 +274,27 @@ GET  /                              PublicController::landingpage         (?keca
 GET  /public/landingpage            PublicController::landingpage
 GET  /getDesaByKecamatan/:id        PublicController::getDesaByKecamatan
 GET  /getDesaByKecamatanSlug/:slug  PublicController::getDesaByKecamatanSlug
+GET  /getDallapDesa/:segment        PublicController::getDallapDesa       (AJAX, rincian Dallap per desa)
 GET  /public/krs-desa/:id           PublicController::getKrsDesa          (AJAX, id BKKBN)
 GET  /:segment                      PublicController::kecamatan           (slug kecamatan, DI AKHIR)
 
 # Auth
 GET  /login                         AuthController::index
 POST /proses_login                  AuthController::proses_login          (+ remember me, + notifikasi)
-GET  /logout                        AuthController::logout
+POST /logout                        AuthController::logout
 GET  /profile                       AuthController::profile
 POST /profile/update                AuthController::update_profile
 POST /profile/password              AuthController::change_password
+POST /profile/skip-default-password AuthController::skipDefaultPassword
+POST /profile/kecamatan/update      AuthController::updateKecamatanProfile (scope kecamatan)
 
 # Dashboard
 GET  /dashboard                     DashboardController::index
 GET  /dashboard/getDesaByKecamatan/:id
 GET  /dashboard/getDusunByDesa/:id
 GET  /dashboard/getRtByDusun/:id
+GET  /dashboard/chart               DashboardController::chart
+POST /dashboard/chart/generate      DashboardController::generateChart   (PDF, library ChartPdf)
 
 # Kecamatan (admin_dinas only)
 GET  /kecamatan                     KecamatanController::index
@@ -304,6 +329,10 @@ GET  /data-tabel                    DataTabelController::index  (?bulan=&tahun=)
 
 # User Management
 GET/POST /users/*                   UserController  (users.view; CRUD butuh users.manage)
+POST /users/reset-passwords         UserController::resetPasswords
+POST /users/reset-password/:id      UserController::resetOnePassword
+POST /users/password-policy         UserController::passwordPolicy
+GET  /pembaruan                     PembaruanController::index           (semua user login)
 GET  /roles                         RoleController::index     (roles.manage + scope dinas)
 GET  /roles/create                  RoleController::create
 POST /roles/store                   RoleController::store
@@ -322,6 +351,11 @@ GET  /api/v1/desa                   ApiController::desa
 GET  /api/v1/laporan                ApiController::laporan
 GET  /api/v1/laporan/rekap/kecamatan ApiController::rekapKecamatan
 GET  /api/v1/laporan/rekap/desa     ApiController::rekapDesa
+GET  /api/v1/bkkbn/krs              ApiController::bkkbnKrs
+GET  /api/v1/bkkbn/dallap           ApiController::bkkbnDallap
+GET  /api/v1/bkkbn/yankb            ApiController::bkkbnYankb
+GET  /api/v1/map/kecamatan          ApiController::mapKecamatan          (publik, tanpa key)
+GET  /api/v1/map/desa               ApiController::mapDesa               (publik, tanpa key)
 
 # Manajemen API key (admin_dinas only)
 GET  /apikeys                       ApiKeyAdminController::index
@@ -363,6 +397,7 @@ POST /notifikasi/delete/:id         NotifikasiController::delete
 - Filter berjenjang: kecamatan → desa (chained dropdown AJAX)
 - 7 chart ZingChart: piramida penduduk, pendidikan, status kawin, pekerjaan, gender, dokumen adminduk, JKN/BPJS
 - Tabel ringkasan per wilayah (per kecamatan/desa tergantung filter)
+- **Chart PDF** (`/dashboard/chart`, permission `dashboard.view`): PDF chart per subjudul untuk satu wilayah; scope role dikunci di server
 
 ### 4. Data Tabel
 
@@ -383,7 +418,7 @@ POST /notifikasi/delete/:id         NotifikasiController::delete
 
 - `/` : statistik agregat kabupaten + filter `?kecamatan=slug&desa=slug`, chart, dan tree **Monitoring KRS BKKBN**
 - `/:segment` (mis. `/kurau`): halaman profil + statistik per kecamatan, filter `?desa=slug`, tabel statistik per desa
-- **KRS BKKBN**: data dicerminkan dari API `siga-api-gateway.bkkbn.go.id` (idProvinsi=22, idKabupaten=322, tahun di-hardcode) ke cache file 30 menit di `writable/cache/`; **request web hanya membaca cache** (fetch hanya lewat CLI `bkkbn:warmup`), map id BKKBN per kecamatan di-hardcode di `PublicController::bkkbnKecamatanMap()`. Drill-down desa via `/public/krs-desa/:id`.
+- **KRS BKKBN**: data dicerminkan dari API `siga-api-gateway.bkkbn.go.id` (idProvinsi=22, idKabupaten=322, tahun/bulan default dari `BkkbnMirrorService::periodeDefault()`) ke cache file 30 menit di `writable/cache/`; **request web hanya membaca cache** (fetch hanya lewat CLI `bkkbn:warmup`), map id BKKBN per kecamatan di-hardcode di `PublicController::bkkbnKecamatanMap()`. Drill-down desa via `/public/krs-desa/:id`.
 
 #### Struktur landing page (`app/Views/public/landingpage.php`)
 
@@ -443,9 +478,12 @@ Catatan penting saat mengubah halaman ini:
 2026-07-19-000001_CreateLaporanLog
 2026-07-19-000002_AddPerubahanToLaporanLog
 2026-08-02-000001_CreateNotifikasi
+2026-08-17-000001_AddCoordinatesToDesa
+2026-08-19-000001_RenameMekarSariToMekarRaya
 2026-10-01-000001_CreateProfilDukcapil
 2026-10-09-000001_AddDokumenToProfilDukcapil
 2026-11-20-000001_CreateRolesAndPermissions
+2026-12-20-000001_AddPasswordRotation
 ```
 
 ---
@@ -489,7 +527,7 @@ Akun default setelah seeding:
 8. **Unit lapor = desa**: `laporan_agregat.id_desa` (bukan `id_rt`), unique `(id_desa, bulan, tahun)`
 9. **Route dinamis `/(:segment)`** (slug kecamatan) harus tetap DI AKHIR `Routes.php` agar tidak bentrok dengan route lain
 10. **Notifikasi pengingat dibuat saat login**, bukan cron — jangan cari scheduler
-11. **Monitoring KRS BKKBN** bergantung pada API eksternal: id provinsi/kabupaten & tahun di-hardcode, map id BKKBN per kecamatan di-hardcode, cache 30 menit. Jika API mati, fallback ke cache lama dengan flag error
+11. **Monitoring KRS BKKBN** bergantung pada API eksternal: id provinsi/kabupaten di-hardcode, map id BKKBN per kecamatan di-hardcode, cache 30 menit. Jika API mati, fallback ke cache lama dengan flag error. **Periode default** satu sumber: `BkkbnMirrorService::periodeDefault()` — tahun & bulan berjalan, **selama Januari = Desember tahun lalu**; dipakai web, API, chart PDF, dan `bkkbn:warmup` (kunci cache harus sama). Selama Januari, filter `?bulan=` di landing page merujuk tahun lalu. Jangan hardcode tahun lagi
 12. **Filter `loggedin`** mengecualikan slug kecamatan secara eksplisit (`takisung*`, `pelaihari*`, dst) — jika menambah kecamatan, tambahkan juga prefix-nya di `Filters.php`
 13. **baseURL otomatis dideteksi** dari host request di `Config\App::__construct()` — mendukung localhost ↔ produksi tanpa mengubah `.env`/`App::$baseURL`. Jangan hardcode domain di view; selalu pakai `site_url()`/`base_url()`. Skema HTTPS diambil dari `X-Forwarded-Proto` (proxy/Cloudflare) → `HTTPS` → `REQUEST_SCHEME`. Sub-folder didukung dari direktori `SCRIPT_NAME`. Deteksi dilewati (pakai nilai config) bila `app.baseURL` diset eksplisit di `.env` atau saat dijalankan dari CLI (`php spark`)
 14. **Timezone aplikasi = `Asia/Makassar` (WITA)** di `App::$appTimezone`, di-hardcode (bukan lewat `.env`). CI4 memanggil `date_default_timezone_set($appTimezone)` saat boot, jadi seluruh `date()`/`time()`/`strtotime()` di 78 titik pemakaian konsisten WITA dan tidak bergantung `date.timezone` di php.ini server. Sebelumnya `UTC` — pesan "data tersimpan per …" di landing page jadi 8 jam lebih awal dari kenyataan.
@@ -510,7 +548,9 @@ Akun default setelah seeding:
 22. **Hardening keamanan (2026-11-20)** — docroot produksi WAJIB `public/`; root `.htaccess` memblokir `.env`/`.git`/`app`/`vendor`/`writable`/`docs`/`scratch`/`tests`/`build` dan file `md|sql|zip|xlsx|xls|csv|log|bak`. Filter laporan `bulan`/`tahun` wajib di-cast int sebelum masuk JOIN. `RoleController` hanya untuk role sistem `admin_dinas`; aktor non-`admin_dinas` hanya boleh mengelola akun scope desa dan hanya boleh memberi role scope desa. Logout hanya `POST` + CSRF. Cookie remember-me memakai `Secure` hanya saat HTTPS (CI4 menolak cookie Secure di HTTP).
 23. **Dependency & upload (2026-11-20)** — versi terpasang: CodeIgniter **4.7.6**, dompdf **3.1.6**, PhpSpreadsheet **5.11.0** (`composer audit` bersih). `composer update` 4.7 membutuhkan properti config baru; yang sudah ditambahkan: `Format::$jsonEncodeDepth`, `Hostnames`, `Paths::$envDirectory`, `Cache::$cacheStatusCodes`, `View::$appOverridesFolder`, `Routing::$useControllerAttributes`, dll. Upload foto **wajib** lewat `App\Libraries\SafeImageUpload` (validasi finfo + `getimagesize`, nama acak, ekstensi dari MIME), bukan `ext_in` saja; folder `public/assets/uploads/kecamatan/` punya `.htaccess` yang menolak PHP/PHTML/PHAR. Jangan gunakan `getRandomName()` untuk file upload publik.
 24. **Anomali A3 status kawin (diperbaiki 2026-12-15)** — konstanta `RASIO_KAWIN` dkk di `DukcapilMapping` DULU rasio jiwa/KK (total 2,869) → Σ status kawin ≈ 2,87 × KK → warning A3 di 100% desa. Kini dinormalisasi ke total 1,0 (0,4438 kawin · 0,4864 belum kawin · 0,0233 cerai hidup · 0,0465 cerai mati) + koreksi pembulatan → Σ status kawin == kk_total persis. `jml_pus`/`kb_aktif` ikut turun (turunan kk_kawin). Data dev sudah di-UPDATE langsung (135 `profil_dukcapil` + re-seed `laporan_agregat`) karena `dukcapil:import` OOM di mesin ini. Lihat `docs/superpowers/specs/2026-12-15-fix-anomali-a3-status-kawin.md`. Sisa: array `mar` di `LaporanAgregatSeeder::getKecamatanData()` (jalur fallback seed kosong) masih angka lama.
-25. **Paket cetak per desa (2026-12-15)** — `docs/analisis/takisung/cetak-per-desa/` berisi 12 ZIP (1 desa = 1 ZIP: `Desa_XX_<Nama>.png` + `.pdf` 1 halaman + `data_desa.csv` + `README.md`) + `00_Kecamatan_Takisung.zip` + `README.md` indeks + `MANIFEST.tsv` (sha256). Sumber `cetak/` + `Paket_Cetak_Takisung_2026-11-24.zip` sudah dihapus (tersimpan semua di ZIP). Spec: `docs/superpowers/specs/2026-12-15-cetak-per-desa-takisung.md`. Lembar = cetakan 24 Nov (pra-fix A3) → `jml_pus`/`kb_aktif` di PNG/PDF/data_desa.csv masih nilai lama; nilai pasca-fix dicantumkan di README tiap desa. PDF sudah di-rebuild lossless (Flate) dari PNG 300 DPI = pixel-identik (bukan JPEG DCT); skrip `scratch/cetak-per-desa/rebuild_lossless_pdf.py`. LAMPIRAN chart tetap DCT.
+25. **Paket cetak per desa Takisung (2026-12-15)** — `docs/analisis/takisung/cetak-per-desa/` **tidak ada lagi di disk** dan tidak pernah masuk git; bila diminta, buat ulang (skrip terkait di `scratch/cetak-per-desa/`).
+26. **Setiap rilis** tambahkan entri di `PembaruanController::RILIS` (terbaru di atas) dan naikkan `VERSI`.
+27. **Deploy produksi** (cPanel File Manager, tanpa SSH; detail di `DEPLOY.md`, catatan lokal di `DEPLOY.local.md`): patch zip berisi `ci4_core/...` diekstrak ke `/home/erdekatala`. Patch `app/` **tidak membawa `vendor/`** — bila dependency berubah, kirim paket vendor terpisah. Rilis dengan migration harus diterapkan ke DB produksi (tidak ada `spark migrate` lewat File Manager). Catatan rilis di `DEPLOY.md` baru sampai 2026-12-18.
 
 ---
 
@@ -563,6 +603,9 @@ GET /api/v1/desa                     Daftar desa (?id_kecamatan= opsional)
 GET /api/v1/laporan                  Data laporan agregat per desa (paginasi, filter lengkap)
 GET /api/v1/laporan/rekap/kecamatan  Rekapitulasi total per kecamatan
 GET /api/v1/laporan/rekap/desa       Rekapitulasi per desa (?id_kecamatan= wajib)
+GET /api/v1/bkkbn/krs                Mirror KRS BKKBN (dari cache)
+GET /api/v1/bkkbn/dallap             Mirror Dallap BKKBN (dari cache)
+GET /api/v1/bkkbn/yankb              Mirror YanKB BKKBN (dari cache)
 
 GET /api/v1/map/kecamatan            GeoJSON FeatureCollection per kecamatan + indikator statistik gabungan (PUBLIK, tanpa API key)
 GET /api/v1/map/desa                 GeoJSON FeatureCollection per desa + indikator statistik gabungan (?id_kecamatan= opsional; PUBLIK, tanpa API key)
@@ -660,6 +703,10 @@ docs/analisis/<slug-wilayah>/
     ├── MANIFEST.tsv                     (desa, kode bila ada, zip_bytes, sha256, files)
     └── README.md
 ```
+
+Set tingkat kabupaten yang sudah ada: `docs/analisis/tanah-laut/` — 9 topik × 11
+kecamatan, dikelompokkan per desa (`Kecamatan_<Nama>/`, batang berdampingan/stacked);
+builder `scratch/rdk-per-kecamatan/build_grouped.py`.
 
 Builder disimpan di `scratch/<slug-wilayah>/build_charts.py` (suite Takisung:
 `scratch/rdk-per-desa/build_charts_1414.py`; acuan pola `fig_title`/`barh`/`grouped`/

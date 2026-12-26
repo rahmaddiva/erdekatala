@@ -537,8 +537,8 @@
                     security: [{ BearerAuth: [] }],
                     parameters: [{
                         name: "tahun", in: "query", required: false,
-                        description: "Tahun (2000-2100, default 2026)",
-                        schema: { type: "integer", minimum: 2000, maximum: 2100, default: 2026 }
+                        description: "Tahun (2000-2100); default tahun berjalan, selama Januari tahun sebelumnya",
+                        schema: { type: "integer", minimum: 2000, maximum: 2100 }
                     }],
                     responses: {
                         "200": {
@@ -558,8 +558,8 @@
                     description: "Cermin live matriks Rekap Program Bangga Kencana (8 laporan Dallap: PKB, UPPKA, BKB, BKL, BKR, PIK Remaja, PUS, KB Aktif) per kecamatan dari SIGA gateway BKKBN (cache 30 menit). **Bukan data Erdekatala**.",
                     security: [{ BearerAuth: [] }],
                     parameters: [
-                        { name: "tahun", in: "query", schema: { type: "integer", minimum: 2000, maximum: 2100, default: 2026 }, description: "Tahun (2000-2100)" },
-                        { name: "bulan", in: "query", schema: { type: "integer", minimum: 1, maximum: 12 }, description: "Bulan (1-12); default bulan berjalan" }
+                        { name: "tahun", in: "query", schema: { type: "integer", minimum: 2000, maximum: 2100 }, description: "Tahun (2000-2100); default tahun berjalan, selama Januari tahun sebelumnya" },
+                        { name: "bulan", in: "query", schema: { type: "integer", minimum: 1, maximum: 12 }, description: "Bulan (1-12); default bulan berjalan, selama Januari = 12" }
                     ],
                     responses: {
                         "200": {
@@ -580,8 +580,8 @@
                     security: [{ BearerAuth: [] }],
                     parameters: [
                         { name: "report", in: "query", required: true, schema: { type: "string", enum: ["Tabel1", "Tabel21"] }, description: "Nama laporan (wajib, case-insensitive): Tabel1 = cakupan tempat pelayanan KB; Tabel21 = peserta KB baru per metode" },
-                        { name: "tahun", in: "query", schema: { type: "integer", minimum: 2000, maximum: 2100, default: 2026 }, description: "Tahun (2000-2100)" },
-                        { name: "bulan", in: "query", schema: { type: "integer", minimum: 1, maximum: 12 }, description: "Bulan (1-12); default bulan berjalan" }
+                        { name: "tahun", in: "query", schema: { type: "integer", minimum: 2000, maximum: 2100 }, description: "Tahun (2000-2100); default tahun berjalan, selama Januari tahun sebelumnya" },
+                        { name: "bulan", in: "query", schema: { type: "integer", minimum: 1, maximum: 12 }, description: "Bulan (1-12); default bulan berjalan, selama Januari = 12" }
                     ],
                     responses: {
                         "200": {

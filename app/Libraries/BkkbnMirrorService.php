@@ -28,20 +28,35 @@ class BkkbnMirrorService
         return $this->bkkbnKecamatanMap();
     }
 
+    /**
+     * Periode default laporan BKKBN: tahun & bulan berjalan. Januari memakai
+     * Desember tahun lalu karena data tahun baru di SIGA belum terisi.
+     *
+     * @return array{0:int,1:int} [tahun, bulan]
+     */
+    public static function periodeDefault(?int $waktu = null): array
+    {
+        $waktu ??= time();
+        $tahun = (int) date('Y', $waktu);
+        $bulan = (int) date('n', $waktu);
+
+        return $bulan === 1 ? [$tahun - 1, 12] : [$tahun, $bulan];
+    }
+
     /** Monitoring VERVAL KRS. $idKecamatanBkkbn null = level kabupaten. */
-    public function fetchMonitoringKrs(int $tahun = 2026, ?int $idKecamatanBkkbn = null): array
+    public function fetchMonitoringKrs(int $tahun, ?int $idKecamatanBkkbn = null): array
     {
         return $this->fetchMonitoringKrsInternal($tahun, $idKecamatanBkkbn);
     }
 
     /** Laporan YanKB. $reportName: Tabel1 | Tabel21. */
-    public function fetchYankbReport(string $reportName, int $tahun = 2026, ?int $bulan = null): array
+    public function fetchYankbReport(string $reportName, int $tahun, int $bulan): array
     {
         return $this->fetchYankbReportInternal($reportName, $tahun, $bulan);
     }
 
     /** Matriks Rekap Bangga Kencana (Dallap) level kabupaten. */
-    public function fetchDallapMatrix(int $tahun = 2026, ?int $bulan = null): array
+    public function fetchDallapMatrix(int $tahun, int $bulan): array
     {
         return $this->fetchDallapMatrixInternal($tahun, $bulan);
     }

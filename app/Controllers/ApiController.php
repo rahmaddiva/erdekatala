@@ -2,6 +2,7 @@
 
 namespace App\Controllers;
 
+use App\Libraries\BkkbnMirrorService;
 use App\Models\ApiKeyModel;
 use App\Models\KecamatanModel;
 use App\Models\DesaModel;
@@ -424,7 +425,7 @@ class ApiController extends BaseController
     // GET /api/v1/bkkbn/krs?tahun= — cermin Monitoring KRS BKKBN (sumber: BKKBN, cache 30 menit)
     public function bkkbnKrs()
     {
-        $tahun = filter_var($this->request->getGet('tahun') ?? 2026, FILTER_VALIDATE_INT, ['options' => ['min_range' => 2000, 'max_range' => 2100]]);
+        $tahun = filter_var($this->request->getGet('tahun') ?? BkkbnMirrorService::periodeDefault()[0], FILTER_VALIDATE_INT, ['options' => ['min_range' => 2000, 'max_range' => 2100]]);
         if (!$tahun) {
             return $this->json(['status' => 'error', 'message' => 'Parameter tahun harus berupa angka 2000-2100.'], 422);
         }
@@ -442,8 +443,9 @@ class ApiController extends BaseController
     // GET /api/v1/bkkbn/dallap?tahun=&bulan= — cermin Rekap Bangga Kencana BKKBN (sumber: BKKBN, cache 30 menit)
     public function bkkbnDallap()
     {
-        $tahun = filter_var($this->request->getGet('tahun') ?? 2026, FILTER_VALIDATE_INT, ['options' => ['min_range' => 2000, 'max_range' => 2100]]);
-        $bulan = filter_var($this->request->getGet('bulan') ?? (int) date('n'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 12]]);
+        [$tahunDefault, $bulanDefault] = BkkbnMirrorService::periodeDefault();
+        $tahun = filter_var($this->request->getGet('tahun') ?? $tahunDefault, FILTER_VALIDATE_INT, ['options' => ['min_range' => 2000, 'max_range' => 2100]]);
+        $bulan = filter_var($this->request->getGet('bulan') ?? $bulanDefault, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 12]]);
         if (!$tahun || !$bulan) {
             return $this->json(['status' => 'error', 'message' => 'Parameter tahun (2000-2100) dan bulan (1-12) harus valid.'], 422);
         }
@@ -468,8 +470,9 @@ class ApiController extends BaseController
             return $this->json(['status' => 'error', 'message' => 'Parameter report wajib: Tabel1 atau Tabel21.'], 422);
         }
         $reportName = $report === 'TABEL1' ? 'Tabel1' : 'Tabel21';
-        $tahun = filter_var($this->request->getGet('tahun') ?? 2026, FILTER_VALIDATE_INT, ['options' => ['min_range' => 2000, 'max_range' => 2100]]);
-        $bulan = filter_var($this->request->getGet('bulan') ?? (int) date('n'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 12]]);
+        [$tahunDefault, $bulanDefault] = BkkbnMirrorService::periodeDefault();
+        $tahun = filter_var($this->request->getGet('tahun') ?? $tahunDefault, FILTER_VALIDATE_INT, ['options' => ['min_range' => 2000, 'max_range' => 2100]]);
+        $bulan = filter_var($this->request->getGet('bulan') ?? $bulanDefault, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 12]]);
         if (!$tahun || !$bulan) {
             return $this->json(['status' => 'error', 'message' => 'Parameter tahun (2000-2100) dan bulan (1-12) harus valid.'], 422);
         }

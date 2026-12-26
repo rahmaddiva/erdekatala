@@ -49,6 +49,16 @@ final class BkkbnMirrorTest extends CIUnitTestCase
         }
     }
 
+    public function testPeriodeDefaultJanuariMemakaiDesemberTahunLalu(): void
+    {
+        $periode = static fn (string $tanggal) => BkkbnMirrorService::periodeDefault(strtotime($tanggal));
+
+        $this->assertSame([2026, 12], $periode('2026-12-31 23:59:59'));
+        $this->assertSame([2026, 12], $periode('2027-01-01 00:00:00'));
+        $this->assertSame([2026, 12], $periode('2027-01-31 23:59:59'));
+        $this->assertSame([2027, 2], $periode('2027-02-01 00:00:00'));
+    }
+
     public function testTimeoutLaporanCliMinimalSembilanPuluhDetik(): void
     {
         // PHPUnit berjalan di CLI, jadi jalur CLI yang diuji.

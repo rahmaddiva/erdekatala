@@ -283,7 +283,8 @@ class DashboardController extends BaseController
         if ($idBkkbn === null) {
             return null;
         }
-        $data = $svc->fetchDallapMatrixKecamatan(2026, (int) date('n'), $idBkkbn, $namaKec); // mengikuti bulan berjalan
+        [$tahun, $bulan] = BkkbnMirrorService::periodeDefault();
+        $data = $svc->fetchDallapMatrixKecamatan($tahun, $bulan, $idBkkbn, $namaKec);
         foreach ($data['rows'] ?? [] as $r) {
             if (strcasecmp(trim((string) ($r['nama'] ?? '')), $namaDesa) === 0) {
                 return ['row' => $r, 'updated_at' => $data['updated_at'] ?? null];

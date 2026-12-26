@@ -118,7 +118,7 @@ $krsFmt = static function ($v) use ($krsNum): string {
 };
 // YanKB: bulan terpilih (1-12) + nama bulan Indonesia
 $yankbBulan  = (int) ($yankbBulan ?? date('n'));
-$yankbTahun  = (int) ($yankbTahun ?? 2026);
+$yankbTahun  = (int) ($yankbTahun ?? date('Y'));
 $bulanNama = [
     1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
     5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus',
@@ -2401,7 +2401,7 @@ $renderYankbTable = static function (array $data): string {
                 <div class="krs-toolbar">
                     <div>
                         <h3 style="color:#ffffff;">Monitoring VERVAL KRS — Kabupaten Tanah Laut</h3>
-                        <div class="meta">Provinsi Kalimantan Selatan · Tahun 2026 · cache per <?= esc($cacheDate($krsUpdatedAt)) ?> · klik ▶ untuk expand desa</div>
+                        <div class="meta">Provinsi Kalimantan Selatan · Tahun <?= $yankbTahun ?> · cache per <?= esc($cacheDate($krsUpdatedAt)) ?> · klik ▶ untuk expand desa</div>
                     </div>
                     <?= $cacheBadge($krsUpdatedAt, $krsError) ?>
                 </div>
@@ -2616,7 +2616,7 @@ $renderYankbTable = static function (array $data): string {
 			            <div class="krs-toolbar">
 			                <div>
 			                    <h3 style="color:#ffffff;">Rekap Program Bangga Kencana — <?= esc($bkkbnScope) ?></h3>
-			                    <div class="meta">SIGA BKKBN · Tahun <?= $dallapTahun ?? 2026 ?> · cache per <?= esc($cacheDate($dallapUpdatedAt)) ?> · klik ▶ untuk lihat rincian per desa</div>
+			                    <div class="meta">SIGA BKKBN · Tahun <?= $dallapTahun ?? $yankbTahun ?> · cache per <?= esc($cacheDate($dallapUpdatedAt)) ?> · klik ▶ untuk lihat rincian per desa</div>
 			                </div>
 			                <?= $cacheBadge($dallapUpdatedAt, $dallapError) ?>
 			            </div>
@@ -2685,7 +2685,7 @@ $renderYankbTable = static function (array $data): string {
 			            <div class="krs-toolbar">
 			                <div>
 			                    <h3 style="color:#ffffff;">PUS &amp; KB Aktif — <?= esc($bkkbnScope) ?></h3>
-			                    <div class="meta">SIGA BKKBN · Dallap Tabel10/11 · Bulan <?= $yankbBulanNama ?> <?= $dallapTahun ?? 2026 ?> · cache per <?= esc($cacheDate($dallapUpdatedAt)) ?> · klik ▶ untuk rincian per desa</div>
+			                    <div class="meta">SIGA BKKBN · Dallap Tabel10/11 · Bulan <?= $yankbBulanNama ?> <?= $dallapTahun ?? $yankbTahun ?> · cache per <?= esc($cacheDate($dallapUpdatedAt)) ?> · klik ▶ untuk rincian per desa</div>
 			                </div>
 			                <?= $cacheBadge($dallapUpdatedAt, $dallapError) ?>
 			            </div>

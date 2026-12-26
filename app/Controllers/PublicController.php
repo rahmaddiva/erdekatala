@@ -2,6 +2,7 @@
 
 namespace App\Controllers;
 
+use App\Libraries\BkkbnMirrorService;
 use App\Models\LaporanAgregatModel;
 use App\Models\KecamatanModel;
 use App\Models\DesaModel;
@@ -268,21 +269,21 @@ class PublicController extends BaseController
             $kelompokATahun
         );
         // KRS tree: kab total + 11 kecamatan (desa di-load via AJAX expand)
-        $krs = $this->buildKrsTree(2026, $id_kecamatan_filter);
+        [$bkkbnTahun, $bkkbnBulan] = BkkbnMirrorService::periodeDefault();
+        $krs = $this->buildKrsTree($bkkbnTahun, $id_kecamatan_filter);
 
         // Cakupan Laporan Tempat Pelayanan KB (Tabel1) + Jumlah Pelayanan Peserta KB Baru (Tabel21)
-        // Filter bulan via ?bulan=1..12 (default bulan berjalan)
-        $bulanNow = (int) date('n');
-        $yankbBulan = (int) ($this->request->getGet('bulan') ?? $bulanNow);
+        // Filter bulan via ?bulan=1..12 (default: periodeDefault())
+        $yankbBulan = (int) ($this->request->getGet('bulan') ?? $bkkbnBulan);
         if ($yankbBulan < 1 || $yankbBulan > 12) {
-            $yankbBulan = $bulanNow;
+            $yankbBulan = $bkkbnBulan;
         }
-        $yankb   = $this->fetchYankbReportInternal('Tabel1', 2026, $yankbBulan);
-        $yankb21 = $this->fetchYankbReportInternal('Tabel21', 2026, $yankbBulan);
+        $yankb   = $this->fetchYankbReportInternal('Tabel1', $bkkbnTahun, $yankbBulan);
+        $yankb21 = $this->fetchYankbReportInternal('Tabel21', $bkkbnTahun, $yankbBulan);
 
         // Dallap: rekap program Bangga Kencana per kecamatan (matriks ringkas).
         // 5 laporan tahunan + BKB bulanan (mengikuti filter ?bulan=).
-        $dallap = $this->fetchDallapMatrixInternal(2026, $yankbBulan);
+        $dallap = $this->fetchDallapMatrixInternal($bkkbnTahun, $yankbBulan);
 
         // ===== Tab BKKBN (YanKB & Dallap) mengikuti filter kecamatan =====
         // Keputusan (2026-10-09): FILTER DI PHP atas respons level kabupaten,
@@ -432,12 +433,12 @@ class PublicController extends BaseController
             'yankbData'       => $saringYankb($this->parseYankbHtml($yankb['html'] ?? ''), $targetKec),
             'yankb21Data'     => $saringYankb($this->parseYankbHtml($yankb21['html'] ?? ''), $targetKec),
             'yankbBulan'      => $yankbBulan,
-            'yankbTahun'      => 2026,
+            'yankbTahun'      => $bkkbnTahun,
             'dallapRows'      => $dallap['rows'],
             'dallapDefs'      => $dallap['defs'],
             'dallapUpdatedAt' => $dallap['updated_at'],
             'dallapError'     => $dallap['error'],
-            'dallapTahun'     => 2026,
+            'dallapTahun'     => $bkkbnTahun,
             'bkkbnMeta'       => $bkkbnScope,
             'cartoApiKey'     => env('carto.apiKey', ''),
             'profilMeta'      => $profilMeta ?? null,
@@ -462,12 +463,12 @@ class PublicController extends BaseController
         if (!$bkkbnId) {
             return $this->response->setStatusCode(400)->setJSON(['error' => 'kecamatan tidak punya id BKKBN', 'rows' => []]);
         }
-        $bulanNow = (int) date('n');
-        $bulan = (int) ($this->request->getGet('bulan') ?? $bulanNow);
+        [$bkkbnTahun, $bkkbnBulan] = BkkbnMirrorService::periodeDefault();
+        $bulan = (int) ($this->request->getGet('bulan') ?? $bkkbnBulan);
         if ($bulan < 1 || $bulan > 12) {
-            $bulan = $bulanNow;
+            $bulan = $bkkbnBulan;
         }
-        $m = $this->fetchDallapMatrixInternal(2026, $bulan, $bkkbnId, $namaKec['nama_kecamatan']);
+        $m = $this->fetchDallapMatrixInternal($bkkbnTahun, $bulan, $bkkbnId, $namaKec['nama_kecamatan']);
         return $this->response->setJSON([
             'nama_kecamatan' => $namaKec['nama_kecamatan'],
             'defs'           => $m['defs'],
@@ -486,7 +487,7 @@ class PublicController extends BaseController
         if ($id <= 0 || !in_array($id, array_values($this->bkkbnKecamatanMap()), true)) {
             return $this->response->setStatusCode(400)->setJSON(['error' => 'idKecamatan tidak valid', 'rows' => []]);
         }
-        $krs = $this->fetchMonitoringKrsInternal(2026, $id);
+        $krs = $this->fetchMonitoringKrsInternal(BkkbnMirrorService::periodeDefault()[0], $id);
         return $this->response->setJSON([
             'rows'       => $krs['rows'],
             'updated_at' => $krs['updated_at'],

@@ -14,7 +14,7 @@ use App\Controllers\BaseController;
 class PembaruanController extends BaseController
 {
     /** Nomor versi aplikasi yang tampil di halaman. Naikkan saat rilis. */
-    public const VERSI = '1.19.0';
+    public const VERSI = '1.19.1';
 
     /**
      * Riwayat rilis, terbaru di atas. Format per entri:
@@ -22,6 +22,15 @@ class PembaruanController extends BaseController
      * 'items'   => list<string> (1 item = 1 perubahan yang bisa dibaca pengguna).
      */
     public const RILIS = [
+        [
+            'tanggal'  => '2026-12-26',
+            'judul'    => 'Tahun laporan BKKBN mengikuti tahun berjalan',
+            'kategori' => 'perbaikan',
+            'items'    => [
+                'Data BKKBN (KRS, YanKB, Dallap) tidak lagi terpaku pada tahun 2026.',
+                'Selama Januari, data default yang tampil adalah Desember tahun sebelumnya.',
+            ],
+        ],
         [
             'tanggal'  => '2026-12-22',
             'judul'    => 'Salin data laporan tidak mengambil periode mendatang',
